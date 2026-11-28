@@ -10,6 +10,7 @@ from aistack.contracts.host_silence import HostSilence
 from aistack.contracts.gpu_reading import GpuReading
 from aistack.contracts.inventory_gap import InventoryGap
 from aistack.contracts.linux_service_anomaly import LinuxServiceAnomaly
+from aistack.contracts.linux_service_inventory_gap import LinuxServiceInventoryGap
 from aistack.contracts.pra_test_reading import PraTestReading
 from aistack.contracts.resource_reading import ContainerCpuReading
 from aistack.contracts.restart_loop import RestartLoop
@@ -85,6 +86,7 @@ class CitedReading:
         | BackupStrategyDeclaration
         | InventoryGap
         | LinuxServiceAnomaly
+        | LinuxServiceInventoryGap
         | RestartLoop
         | HostSilence
         | DataUsageReading

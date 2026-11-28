@@ -31,6 +31,7 @@ how_to:
   uncovered_state: "Declare how the service is backed up in ./config/backup_strategy.yml (OPS-0010), or set up a backup if it has none."
   inventory_gap: "Declare the container in ./config/service_categorization.yml, mark it on_demand: true if it only runs on demand, or stop it if it should not run (OPS-0011)."
   linux_services_gap: "Check the service on its host (systemctl status, journalctl -u) — restart or fix a failed unit, start or remove an installed-but-inactive one, or confirm where an active service's configuration actually lives."
+  linux_services_inventory_gap: "Declare the service in ./config/linux_services_inventory.yml, mark it on_demand: true if it only runs on demand, or stop it if it should not run."
   hosts: "On the host: systemctl status aistack-host-collector.timer, then journalctl -u aistack-host-collector; for a host whose records are on a shared disk, also check that disk is mounted on both sides. python -m aistack.cli.hosts gives each host's last write (ADR-0020)."
   data_budget: "python -m aistack.cli.data_budget shows what takes the room; --compress compresses the observations older than the window right away (nothing is deleted). Otherwise, shorten compress_after_days or raise budget_mb in ./config/data_budget.yml (ADR-0021)."
   other: "Read the fix proposed for each finding; the AI assistant guides you step by step."

@@ -41,6 +41,7 @@ from aistack.footprint.declaration import load_footprint_yaml
 from aistack.hosts.records import load_hosts_declaration
 from aistack.i18n.catalog import load_languages_yaml
 from aistack.instance.yaml.store import load_instance_config_yaml
+from aistack.linux_services_inventory.yaml.store import load_linux_services_inventory_yaml
 from aistack.network_discovery.yaml.store import load_network_discovery_yaml
 from aistack.portal.personal_data import load_personal_data_yaml
 from aistack.pra.yaml.store import load_pra_tests_yaml
@@ -78,6 +79,7 @@ LOADERS: dict[str, Loader] = {
     "infrastructure_topology.yml": lambda path, _: load_infrastructure_topology_yaml(path),
     "instance_config.yml": lambda path, _: load_instance_config_yaml(path),
     "languages.yml": lambda path, _: load_languages_yaml(path),
+    "linux_services_inventory.yml": lambda path, _: load_linux_services_inventory_yaml(path),
     "network_discovery.yml": lambda path, _: load_network_discovery_yaml(path),
     "personal_data.yml": lambda path, _: load_personal_data_yaml(path),
     "pra_tests.yml": lambda path, _: load_pra_tests_yaml(path),

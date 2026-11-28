@@ -38,6 +38,12 @@
 # `État persistant` already followed. Weighted 25, the owner's own
 # choice, same criterion ("même ordre de grandeur que le domaine le
 # plus proche en signification").
+#
+# `Services Linux` (LS3a/LS3b) and `Inventaire services Linux` (LS3d)
+# added 2026-11-28 (`CADRAGE-2026-11-28-ls3-affichage-qualification-
+# ecart.md`): the owner's own choice, weighted 25, same criterion as
+# `Écarts d'inventaire` — the closest domain in meaning, same OPS-0004
+# qualifications.
 
 weights:
   - domain: Stockage
@@ -53,6 +59,10 @@ weights:
   - domain: État persistant
     points: 25
   - domain: Écarts d'inventaire
+    points: 25
+  - domain: Services Linux
+    points: 25
+  - domain: Inventaire services Linux
     points: 25
   - domain: Hôtes
     points: 15

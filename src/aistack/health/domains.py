@@ -30,6 +30,7 @@ from aistack.hosts.health import hosts_domain
 from aistack.kernel.bootstrap import registered_providers
 from aistack.kernel.catalog import catalog_from_dict
 from aistack.kernel.registries import ProviderRegistry
+from aistack.linux_services_inventory.yaml import load_linux_services_inventory_yaml
 from aistack.pra.scheduled import with_scheduled
 from aistack.pra.yaml import load_pra_tests_yaml
 from aistack.providers.docker import DockerProvider
@@ -45,6 +46,9 @@ from aistack.runtime.container_distress import find_container_distress
 from aistack.runtime.evaluate_backup import evaluate_backup
 from aistack.runtime.evaluate_gpu import evaluate_gpu
 from aistack.runtime.evaluate_inventory_gap import evaluate_inventory_gap
+from aistack.runtime.evaluate_linux_service_inventory_gap import (
+    evaluate_linux_service_inventory_gap,
+)
 from aistack.runtime.evaluate_linux_services_gap import evaluate_linux_services_gap
 from aistack.runtime.evaluate_pra_tests import evaluate_pra_tests
 from aistack.runtime.evaluate_services import evaluate_services
@@ -54,6 +58,10 @@ from aistack.runtime.gpu_anomaly import find_gpu_anomalies
 from aistack.runtime.inventory_gap import (
     discovered_containers_from_network_observation,
     find_inventory_gaps,
+)
+from aistack.runtime.linux_service_inventory_gap import (
+    discovered_linux_services,
+    find_linux_service_inventory_gaps,
 )
 from aistack.runtime.linux_services_gap import find_linux_services_anomalies
 from aistack.runtime.pra_test_gap import find_pra_test_gaps, find_undeclared_pra_tests
@@ -115,6 +123,13 @@ class HealthSources:
     )
     categorization: Path = configured(
         PACKAGE_ROOT / "architecture" / "definitions" / "service_categorization.yml"
+    )
+    # Declared Linux services inventory (LS3d), not scoped by host.
+    linux_services_inventory: Path = configured(
+        PACKAGE_ROOT
+        / "linux_services_inventory"
+        / "definitions"
+        / "linux_services_inventory.yml"
     )
     # An output, not a shipped definition; optional data.
     network_docker_observation: Path = field(default_factory=lambda: _network_observation())
@@ -403,8 +418,8 @@ def linux_services_gap_domain() -> HealthDomain:
     internal anomalies LS3a's heuristics find in the last
     `linux_services.discover` catalog — a unit failed, installed but
     inactive, or active without a known configuration. Never a
-    comparison to a declared inventory, unlike `inventory_gap_domain`
-    (LS3d, not engaged).
+    comparison to a declared inventory — see
+    `linux_service_inventory_gap_domain` (LS3d) for that comparison.
 
     Reads the catalog LS3a's own task last wrote to disk, never a live
     SSH scan: that scan is costly enough that `linux_services.discover`
@@ -444,6 +459,64 @@ def linux_services_gap_domain() -> HealthDomain:
     )
 
 
+def linux_service_inventory_gap_domain() -> HealthDomain:
+    """
+    Inventory (LS3d,
+    `CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md`): Linux
+    services declared in `linux_services_inventory.yml` but not found in
+    the last `linux_services.discover` catalog, or found running but not
+    declared. Never an internal anomaly — see `linux_services_gap_domain`
+    (LS3a/LS3b) for that, a comparison to no declaration at all.
+
+    The catalog is optional, the same leniency `inventory_gap_domain`
+    gives an unreachable Docker: when it is missing or unreadable, this
+    domain still reads as instrumented, comparing the declaration
+    against no discovered pair at all rather than refusing to answer.
+    """
+
+    if not SOURCES.linux_services_inventory.exists():
+        return HealthDomain(
+            name="Inventaire services Linux",
+            instrumented=False,
+            note=(
+                f"no Linux services inventory at {SOURCES.linux_services_inventory}; "
+                f"inventory is not checked"
+            ),
+        )
+
+    try:
+        declared = load_linux_services_inventory_yaml(SOURCES.linux_services_inventory)
+    except (ValueError, OSError) as error:
+        return HealthDomain(
+            name="Inventaire services Linux",
+            instrumented=False,
+            note=(
+                f"Linux services inventory not readable ({error}); "
+                f"inventory is not checked"
+            ),
+        )
+
+    discovered: frozenset[tuple[str, str]] = frozenset()
+
+    if SOURCES.linux_services_catalog.exists():
+        try:
+            catalog = catalog_from_dict(
+                json.loads(SOURCES.linux_services_catalog.read_text(encoding="utf-8"))
+            )
+            discovered = discovered_linux_services(catalog)
+        except (ValueError, OSError, KeyError, TypeError):
+            # Optional: an unreadable catalog narrows this to no discovered pair.
+            pass
+
+    gaps = find_linux_service_inventory_gaps(declared, discovered)
+
+    return HealthDomain(
+        name="Inventaire services Linux",
+        instrumented=True,
+        findings=evaluate_linux_service_inventory_gap(gaps),
+    )
+
+
 def build_cockpit(hostname: str, providers: ProviderRegistry | None = None) -> HealthCockpit:
     # One Kernel for the whole cockpit: every domain reads through the
     # same registered providers.
@@ -459,6 +532,7 @@ def build_cockpit(hostname: str, providers: ProviderRegistry | None = None) -> H
             uncovered_state_domain(),
             inventory_gap_domain(providers),
             linux_services_gap_domain(),
+            linux_service_inventory_gap_domain(),
             hosts_domain(),
             data_budget_domain(),
         )

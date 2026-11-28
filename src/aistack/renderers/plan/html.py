@@ -41,6 +41,7 @@ HOW_TO = {
     "État persistant": "plan.how_to.uncovered_state",
     "Écarts d'inventaire": "plan.how_to.inventory_gap",
     "Services Linux": "plan.how_to.linux_services_gap",
+    "Inventaire services Linux": "plan.how_to.linux_services_inventory_gap",
     "Hôtes": "plan.how_to.hosts",
     "Données d'AIStack": "plan.how_to.data_budget",
 }

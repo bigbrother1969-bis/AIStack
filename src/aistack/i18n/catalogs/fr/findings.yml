@@ -89,6 +89,14 @@ linux_services_gap:
     interpretation: "{service} est actif sur {host} mais aucun fichier de configuration connu n'a été trouvé pour lui — une incohérence interne que les heuristiques propres à LS3a nomment, pas une comparaison à un inventaire déclaré."
     remediation: "Vérifier où se trouve réellement la configuration de {service} sur {host} — le chemin déclaré par LS1 peut ne pas correspondre à cette installation, ou elle peut suivre une disposition non standard."
 
+linux_services_inventory_gap:
+  undeclared:
+    interpretation: "{service} tourne sur {host}, mais linux_services_inventory.yml ne déclare aucun service de ce nom à cet endroit — la situation que nomme le septième cas de référence d'OPS-0004 (dette technique, mauvaise configuration du déploiement, inefficacité énergétique, anomalie de durabilité)."
+    remediation: "Vérifier ce qu'est {service} sur {host}, puis le déclarer dans linux_services_inventory.yml, ou le supprimer s'il ne devrait pas tourner — la lacune que nomme ce cas de référence, jamais présumée sans conséquence."
+  missing:
+    interpretation: "{service} est déclaré sur {host} dans linux_services_inventory.yml mais n'a pas été trouvé dans le dernier catalogue linux_services.discover — la situation que nomme le septième cas de référence d'OPS-0004 (dette technique, mauvaise configuration du déploiement, inefficacité énergétique, anomalie de durabilité)."
+    remediation: "Vérifier si {service} existe toujours sur {host} — le relancer s'il devrait tourner, ou retirer sa déclaration de linux_services_inventory.yml s'il n'a plus lieu d'être."
+
 consumption:
   statement:
     interpretation: "{container} a consommé {cpu} % de CPU, au niveau ou au-dessus du seuil de {threshold} %, sans aucune attente de ressources déclarée dans resource_priority.yml — une ressource consommée sans bénéfice fonctionnel déclaré ({qualification})."

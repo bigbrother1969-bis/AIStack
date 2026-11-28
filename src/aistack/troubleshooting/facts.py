@@ -41,6 +41,7 @@ HOW_TO = {
     UNCOVERED_STATE: "uncovered_state",
     "Écarts d'inventaire": "inventory_gap",
     "Services Linux": "linux_services_gap",
+    "Inventaire services Linux": "linux_services_inventory_gap",
     "Hôtes": "hosts",
     "Données d'AIStack": "data_budget",
 }

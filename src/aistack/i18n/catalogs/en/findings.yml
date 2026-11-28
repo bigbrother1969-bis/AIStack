@@ -90,6 +90,14 @@ linux_services_gap:
     interpretation: "{service} is active on {host} but no known configuration file was found for it — an internal inconsistency LS3a's own heuristics name, not a comparison to any declared inventory."
     remediation: "Confirm where {service}'s configuration actually lives on {host} — LS1's declared path may not match this installation, or it may use a non-standard layout."
 
+linux_services_inventory_gap:
+  undeclared:
+    interpretation: "{service} is running on {host} but linux_services_inventory.yml declares no such service there — the condition OPS-0004's seventh reference case names (technical debt, deployment misconfiguration, energy inefficiency, sustainability anomaly)."
+    remediation: "Confirm what {service} on {host} is, then either declare it in linux_services_inventory.yml or remove it if it should not be running — the gap this reference case names, never assumed harmless."
+  missing:
+    interpretation: "{service} is declared on {host} in linux_services_inventory.yml but was not found in the last linux_services.discover catalog — the condition OPS-0004's seventh reference case names (technical debt, deployment misconfiguration, energy inefficiency, sustainability anomaly)."
+    remediation: "Confirm whether {service} still exists on {host} — restore it if it should be running, or remove its declaration from linux_services_inventory.yml if it no longer applies."
+
 consumption:
   statement:
     interpretation: "{container} used {cpu}% CPU, at or above the {threshold}% threshold, with no declared resource expectation in resource_priority.yml — resource consumed for no declared functional benefit ({qualification})."

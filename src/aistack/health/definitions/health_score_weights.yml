@@ -18,6 +18,10 @@ weights:
     points: 25
   - domain: Écarts d'inventaire
     points: 25
+  - domain: Services Linux
+    points: 25
+  - domain: Inventaire services Linux
+    points: 25
   - domain: Hôtes
     points: 15
   - domain: Données d'AIStack

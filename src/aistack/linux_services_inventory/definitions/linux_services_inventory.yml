@@ -1,0 +1,15 @@
+# AIStack — which Linux services, hors Docker, the owner expects to find
+# running on which host (LS3d). Each entry's `host` matches what the last
+# `linux_services.discover` scan reports for that service; an `on_demand`
+# service is started only when needed, so its absence is never reported
+# as a gap. Read by the health cockpit's "Inventaire services Linux"
+# domain. Nothing is declared on a new installation; for instance:
+#
+#   services:
+#     - name: mariadb
+#       host: 192.168.1.40
+#     - name: postgresql
+#       host: 192.168.1.41
+#       on_demand: true
+
+services: []

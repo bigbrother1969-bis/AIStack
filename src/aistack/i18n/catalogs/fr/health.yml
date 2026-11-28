@@ -15,6 +15,7 @@ domain:
   uncovered_state: "État persistant"
   inventory_gap: "Écarts d'inventaire"
   linux_services_gap: "Services Linux"
+  linux_services_inventory_gap: "Inventaire services Linux"
   hosts: "Hôtes"
   data_budget: "Données d'AIStack"
 domain_state:

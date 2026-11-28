@@ -60,6 +60,7 @@ _DOMAIN_NAMES = {
     "État persistant",
     "Écarts d'inventaire",
     "Services Linux",
+    "Inventaire services Linux",
     "Hôtes",
     "Données d'AIStack",
 }
@@ -238,7 +239,7 @@ def test_a_missing_storage_threshold_definition_is_not_instrumented(
     assert "no storage-threshold definition at" in storage.note
 
 
-def test_all_ten_domains_are_always_present(monkeypatch, tmp_path):
+def test_all_eleven_domains_are_always_present(monkeypatch, tmp_path):
     """
     `PLAN-J7` § 1's domain vocabulary, reopened from four to five on
     the owner's own explicit decision, 2026-09-23 (Storage, Services,
@@ -246,10 +247,11 @@ def test_all_ten_domains_are_always_present(monkeypatch, tmp_path):
     and last named gap, reopened and closed the same day), from five
     to six, 2026-09-30 (État persistant — 1.6 tranche 2, R9), from
     six to seven the same day (Écarts d'inventaire — 1.6 tranche 3,
-    R9), and from nine to ten, 2026-11-28 (Services Linux — LS3b,
-    `CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md`) —
-    every build lists all ten, whatever their instrumented state,
-    never silently fewer (`FDN-0003` Article 12).
+    R9), from nine to ten, 2026-11-28 (Services Linux — LS3b,
+    `CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md`), and
+    from ten to eleven the same day (Inventaire services Linux —
+    LS3d) — every build lists all eleven, whatever their instrumented
+    state, never silently fewer (`FDN-0003` Article 12).
     """
 
     use_source(monkeypatch, "storage_thresholds", tmp_path / "absent.yml")
@@ -259,6 +261,7 @@ def test_all_ten_domains_are_always_present(monkeypatch, tmp_path):
     use_source(monkeypatch, "backup_strategy", tmp_path / "absent.yml")
     use_source(monkeypatch, "categorization", tmp_path / "absent.yml")
     use_source(monkeypatch, "linux_services_catalog", tmp_path / "absent.json")
+    use_source(monkeypatch, "linux_services_inventory", tmp_path / "absent.yml")
     monkeypatch.setattr("aistack.providers.docker.DockerProvider", lambda: FakeDockerProvider(states=[]))
 
     cockpit = build_cockpit("test-host")
@@ -1014,6 +1017,154 @@ def test_the_catalog_path_name_matches_the_discover_task(monkeypatch, tmp_path):
     assert domains._linux_services_catalog().name == (
         Path(linux_services_discover.DEFAULT_GENERATED_DIR) / "linux-services-catalog.json"
     ).name
+
+
+# --------------------------------------------------------------------
+# linux_service_inventory_gap_domain — LS3d,
+# `CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md`. Compares
+# `linux_services_inventory.yml` with the last `linux_services.discover`
+# catalog (LS2) — unlike `linux_services_gap_domain` (LS3a/LS3b), which
+# never compares to a declaration at all.
+# --------------------------------------------------------------------
+
+
+def write_linux_services_inventory(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_a_declared_and_discovered_pair_reads_as_clean(monkeypatch, tmp_path):
+    inventory = tmp_path / "linux_services_inventory.yml"
+    write_linux_services_inventory(
+        inventory,
+        "services:\n  - name: mariadb\n    host: 192.168.1.40\n",
+    )
+    use_source(monkeypatch, "linux_services_inventory", inventory)
+    catalog_path = tmp_path / "linux-services-catalog.json"
+    write_linux_services_catalog(
+        catalog_path,
+        linux_services_host("192.168.1.40", linux_service("mariadb")),
+    )
+    use_source(monkeypatch, "linux_services_catalog", catalog_path)
+
+    domain = domains.linux_service_inventory_gap_domain()
+
+    assert domain.instrumented is True
+    assert domain.findings == ()
+
+
+def test_a_discovered_pair_not_declared_is_an_alert(monkeypatch, tmp_path):
+    inventory = tmp_path / "linux_services_inventory.yml"
+    write_linux_services_inventory(inventory, "services: []\n")
+    use_source(monkeypatch, "linux_services_inventory", inventory)
+    catalog_path = tmp_path / "linux-services-catalog.json"
+    write_linux_services_catalog(
+        catalog_path,
+        linux_services_host("192.168.1.40", linux_service("mariadb")),
+    )
+    use_source(monkeypatch, "linux_services_catalog", catalog_path)
+
+    domain = domains.linux_service_inventory_gap_domain()
+
+    assert domain.instrumented is True
+    assert len(domain.findings) == 1
+    assert domain.findings[0].subject == "mariadb (192.168.1.40)"
+    assert domain.findings[0].qualifications == (
+        "OPS-0004/technical-debt",
+        "OPS-0004/deployment-misconfiguration",
+        "OPS-0004/energy-inefficiency",
+        "OPS-0004/sustainability-anomaly",
+    )
+
+
+def test_a_declared_pair_not_found_in_the_catalog_is_an_alert(monkeypatch, tmp_path):
+    inventory = tmp_path / "linux_services_inventory.yml"
+    write_linux_services_inventory(
+        inventory,
+        "services:\n  - name: postgresql\n    host: 192.168.1.41\n",
+    )
+    use_source(monkeypatch, "linux_services_inventory", inventory)
+    use_source(monkeypatch, "linux_services_catalog", tmp_path / "absent.json")
+
+    domain = domains.linux_service_inventory_gap_domain()
+
+    assert domain.instrumented is True
+    assert len(domain.findings) == 1
+    assert domain.findings[0].subject == "postgresql (192.168.1.41)"
+
+
+def test_an_on_demand_declared_pair_absent_from_the_catalog_is_not_an_alert(monkeypatch, tmp_path):
+    inventory = tmp_path / "linux_services_inventory.yml"
+    write_linux_services_inventory(
+        inventory,
+        "services:\n  - name: frigate\n    host: 192.168.1.42\n    on_demand: true\n",
+    )
+    use_source(monkeypatch, "linux_services_inventory", inventory)
+    use_source(monkeypatch, "linux_services_catalog", tmp_path / "absent.json")
+
+    domain = domains.linux_service_inventory_gap_domain()
+
+    assert domain.instrumented is True
+    assert domain.findings == ()
+
+
+def test_a_missing_inventory_is_not_instrumented(monkeypatch, tmp_path):
+    use_source(monkeypatch, "linux_services_inventory", tmp_path / "absent.yml")
+
+    domain = domains.linux_service_inventory_gap_domain()
+
+    assert domain.instrumented is False
+    assert "no Linux services inventory at" in domain.note
+
+
+def test_a_corrupt_inventory_is_not_instrumented(monkeypatch, tmp_path):
+    inventory = tmp_path / "linux_services_inventory.yml"
+    inventory.write_text("services: not-a-list\n", encoding="utf-8")
+    use_source(monkeypatch, "linux_services_inventory", inventory)
+
+    domain = domains.linux_service_inventory_gap_domain()
+
+    assert domain.instrumented is False
+    assert "not readable" in domain.note
+
+
+def test_a_missing_catalog_is_still_instrumented_with_nothing_discovered(monkeypatch, tmp_path):
+    """
+    The catalog is optional, the same leniency `inventory_gap_domain`
+    gives an unreachable Docker: a declared pair with no catalog at all
+    still reads as a `DECLARED_UNDISCOVERED` gap, not a refusal to
+    answer.
+    """
+
+    inventory = tmp_path / "linux_services_inventory.yml"
+    write_linux_services_inventory(
+        inventory,
+        "services:\n  - name: mariadb\n    host: 192.168.1.40\n",
+    )
+    use_source(monkeypatch, "linux_services_inventory", inventory)
+    use_source(monkeypatch, "linux_services_catalog", tmp_path / "absent.json")
+
+    domain = domains.linux_service_inventory_gap_domain()
+
+    assert domain.instrumented is True
+    assert len(domain.findings) == 1
+
+
+def test_a_corrupt_catalog_also_narrows_to_nothing_discovered(monkeypatch, tmp_path):
+    inventory = tmp_path / "linux_services_inventory.yml"
+    write_linux_services_inventory(
+        inventory,
+        "services:\n  - name: mariadb\n    host: 192.168.1.40\n",
+    )
+    use_source(monkeypatch, "linux_services_inventory", inventory)
+    catalog_path = tmp_path / "linux-services-catalog.json"
+    catalog_path.write_text("not valid json", encoding="utf-8")
+    use_source(monkeypatch, "linux_services_catalog", catalog_path)
+
+    domain = domains.linux_service_inventory_gap_domain()
+
+    assert domain.instrumented is True
+    assert len(domain.findings) == 1
 
 
 # --------------------------------------------------------------------

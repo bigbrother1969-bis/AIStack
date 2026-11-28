@@ -13,6 +13,7 @@ domain:
   uncovered_state: "Uncovered state"
   inventory_gap: "Inventory gaps"
   linux_services_gap: "Linux services"
+  linux_services_inventory_gap: "Linux services inventory"
   hosts: "Hosts"
   data_budget: "AIStack's data"
 domain_state:

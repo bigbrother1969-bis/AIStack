@@ -261,7 +261,7 @@ def test_the_default_console_links_definition_exists():
 # --------------------------------------------------------------------
 
 
-def test_build_cockpit_always_names_all_ten_domains(monkeypatch, tmp_path):
+def test_build_cockpit_always_names_all_eleven_domains(monkeypatch, tmp_path):
     use_source(monkeypatch, "storage_thresholds", tmp_path / "absent.yml")
     use_source(monkeypatch, "backup_thresholds", tmp_path / "absent.yml")
     use_source(monkeypatch, "gpu_thresholds", tmp_path / "absent.yml")
@@ -269,6 +269,7 @@ def test_build_cockpit_always_names_all_ten_domains(monkeypatch, tmp_path):
     use_source(monkeypatch, "backup_strategy", tmp_path / "absent.yml")
     use_source(monkeypatch, "categorization", tmp_path / "absent.yml")
     use_source(monkeypatch, "linux_services_catalog", tmp_path / "absent.json")
+    use_source(monkeypatch, "linux_services_inventory", tmp_path / "absent.yml")
     monkeypatch.setattr("aistack.providers.docker.DockerProvider", lambda: FakeDockerProvider(states=[]))
 
     cockpit = build_cockpit("test-host")
@@ -283,6 +284,7 @@ def test_build_cockpit_always_names_all_ten_domains(monkeypatch, tmp_path):
         "État persistant",
         "Écarts d'inventaire",
         "Services Linux",
+        "Inventaire services Linux",
         "Hôtes",
         "Données d'AIStack",
     }

@@ -7,7 +7,7 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 1.24
+  version: 1.25
   status: Draft
   owner: Foundation
   created: 2026-09-04
@@ -37,6 +37,40 @@ bottom. An entry is written when the version is bumped, per `OPS-0002` §
 *Recording what's new* — `GOV-0002/OS-055`. This document does not replace
 `docker-compose.yml`, which is where the digest that proves a build lives;
 it says what the build was *for*.
+
+---
+
+## 2.4.1 — 2026-11-28
+
+**A patch release: the simplified console's "Ask the AI" button, under Sauvegardes,
+answered only when the one control it was hardcoded to look for was itself in anomaly —
+silent whenever the real anomaly was elsewhere. It now answers for the worst anomaly
+among all the start-up checks, which is what the gauge above it has always meant.
+`latest` names this version.**
+
+### What you may notice
+
+- **The Sauvegardes button answers.** Clicking "Demander à l'IA de régler ça" under
+  Sauvegardes used to redirect with no visible change whenever the host's anomalies were
+  not the specific `backup_after_restart` control — a failed unit, a disk to watch, a
+  database-recovery or memory anomaly left the button looking broken, with nothing shown
+  to explain why. It now looks at the whole start-up-checks verdict, the same one the
+  gauge itself reads, and answers about whichever control is worst (critical before
+  warning) — consistent with what you see on the gauge. `ADR-0033`.
+
+### To do when upgrading
+
+- Set `AISTACK_VERSION=2.4.1` in `.env`, then `docker compose pull && docker compose up -d`.
+- Nothing to declare or reconfigure.
+
+### Not changed
+
+Profiles, Linux services outside Docker, the other two console buttons (Sécurité,
+Espace disque), the Cybersecurity Manager, the start-up checks themselves, the Quai —
+all of 2.4.0 otherwise works as before. Your `./config` and your data are kept.
+
+`pytest -q` — 4590 passed; `mypy` — 702 files; 73 knowledge artifacts,
+`blocking: 0   warnings: 0   clean: True`.
 
 ---
 

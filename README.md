@@ -9,7 +9,7 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 19
+  version: 20
   created: 2026-07-04
   updated: 2026-11-28
 ---
@@ -57,6 +57,10 @@ administrator, and finds what runs on a host outside Docker.
 - **The simplified console answers for real.** Its "Ask the AI" button, a mock until now, asks
   the same AI Runtime used elsewhere for a plain-language explanation and a suggestion — never
   an action taken on its own. `ADR-0033`.
+
+Version 2.4.1 is a patch release: the Sauvegardes button now answers for the worst anomaly
+among all the start-up checks, the same ones the gauge above it reads — it used to answer
+only when one specific control was itself in anomaly.
 
 *Everything that changed, version by version, in plain language:*
 [`docs/04-handbook/RELEASE-NOTES.md`](docs/04-handbook/RELEASE-NOTES.md).
@@ -206,7 +210,7 @@ explain and act on it:
 
 AIStack transforms observations into sustainable knowledge assets.
 
-### Concrete capabilities, as of 2.4.0
+### Concrete capabilities, as of 2.4.1
 
 - **Profiles — new as of 2.4.0** — an admin assigns or revokes, from Settings, the admin or
   user role of any sign-in account you already have, even before its first connection; every
@@ -219,7 +223,9 @@ AIStack transforms observations into sustainable knowledge assets.
   AIStack already judges. Under Sécurité, Sauvegardes or Espace disque, "Demander à l'IA" asks
   the AI Runtime, in the background, for a plain-language explanation and a suggestion to
   read — never an action taken on its own; Mises à jour points to the Quai instead, where that
-  domain is already governed for real.
+  domain is already governed for real. **New as of 2.4.1**: Sauvegardes answers for the worst
+  anomaly among *all* the start-up checks, the same ones the gauge itself reads, instead of
+  only when one specific control was in anomaly.
   [`ADR-0033`](docs/01-architecture/adr/ADR-0033-Console-Simplifiee.md).
 - **Linux services, outside Docker — new as of 2.4.0** — the network scan that already finds
   your Docker hosts also asks each one, for MariaDB/MySQL, PostgreSQL, Apache and PHP: installed,
@@ -705,7 +711,7 @@ got past its absence.
   and criteria 2.5 and 2.6 of the official validation suite (`STD-0300`) fail the
   day the bundle is no longer `clean: True`.
 
-**As of 2.4.0**: `pytest -q` — **4589 passed**; `ruff check src tests` — all
+**As of 2.4.1**: `pytest -q` — **4590 passed**; `ruff check src tests` — all
 checks passed; `mypy` — no issues found in **702 source files**;
 `python -m aistack.cli.knowledge_integrity` — **73 knowledge artifacts**,
 `blocking: 0   warnings: 0   clean: True`.

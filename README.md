@@ -9,7 +9,7 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 20
+  version: 21
   created: 2026-07-04
   updated: 2026-11-28
 ---
@@ -60,7 +60,8 @@ administrator, and finds what runs on a host outside Docker.
 
 Version 2.4.1 is a patch release: the Sauvegardes button now answers for the worst anomaly
 among all the start-up checks, the same ones the gauge above it reads — it used to answer
-only when one specific control was itself in anomaly.
+only when one specific control was itself in anomaly. Version 2.4.2 is a further patch: the
+button now shows a hand cursor on hover, like anything else you can click.
 
 *Everything that changed, version by version, in plain language:*
 [`docs/04-handbook/RELEASE-NOTES.md`](docs/04-handbook/RELEASE-NOTES.md).
@@ -210,7 +211,7 @@ explain and act on it:
 
 AIStack transforms observations into sustainable knowledge assets.
 
-### Concrete capabilities, as of 2.4.1
+### Concrete capabilities, as of 2.4.2
 
 - **Profiles — new as of 2.4.0** — an admin assigns or revokes, from Settings, the admin or
   user role of any sign-in account you already have, even before its first connection; every
@@ -711,7 +712,7 @@ got past its absence.
   and criteria 2.5 and 2.6 of the official validation suite (`STD-0300`) fail the
   day the bundle is no longer `clean: True`.
 
-**As of 2.4.1**: `pytest -q` — **4590 passed**; `ruff check src tests` — all
+**As of 2.4.2**: `pytest -q` — **4590 passed**; `ruff check src tests` — all
 checks passed; `mypy` — no issues found in **702 source files**;
 `python -m aistack.cli.knowledge_integrity` — **73 knowledge artifacts**,
 `blocking: 0   warnings: 0   clean: True`.

@@ -7,7 +7,7 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 1.25
+  version: 1.26
   status: Draft
   owner: Foundation
   created: 2026-09-04
@@ -37,6 +37,31 @@ bottom. An entry is written when the version is bumped, per `OPS-0002` §
 *Recording what's new* — `GOV-0002/OS-055`. This document does not replace
 `docker-compose.yml`, which is where the digest that proves a build lives;
 it says what the build was *for*.
+
+---
+
+## 2.4.2 — 2026-11-28
+
+**A patch release: the button the simplified console asks the AI with now shows a
+hand cursor on hover, like anything else you can click. `latest` names this version.**
+
+### What you may notice
+
+- **The cursor says it's clickable.** "Demander à l'IA de régler ça" is a `<button>`,
+  which a browser does not give a hand cursor by default — only a link gets that for
+  free. It now does, like the rest of what you can press on the page.
+
+### To do when upgrading
+
+- Set `AISTACK_VERSION=2.4.2` in `.env`, then `docker compose pull && docker compose up -d`.
+- Nothing to declare or reconfigure.
+
+### Not changed
+
+Everything from 2.4.1 and earlier works exactly as before; this is a visual-only fix.
+
+`pytest -q` — 4590 passed; `mypy` — 702 files; 73 knowledge artifacts,
+`blocking: 0   warnings: 0   clean: True`.
 
 ---
 

@@ -255,6 +255,7 @@ def test_the_real_console_links_definition_loads():
         "Moteurs IA",
         "Poser une question",
         "Usage et empreinte",
+        "Services Linux",
     }
     # LAN-only since 2026-09-18: the owner closed every remaining
     # public exception reachable from the console — these two were
@@ -286,6 +287,9 @@ def test_the_real_console_links_definition_loads():
     # The engines page (ADR-0029 M4): a reading screen, LAN only.
     assert by_name["Moteurs IA"].url == "http://GIGABYTE:8186/ai-engines/"
     assert by_name["Moteurs IA"].scope == "lan"
+    # LS3c (`CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md`): a
+    # reading screen, LAN only, the same as the other catalog screens.
+    assert by_name["Services Linux"].url == "http://GIGABYTE:8186/linux-services/"
     # `scope`, added 2026-09-30: the same LAN/public split this file's
     # own header comments already narrated by hand above, now a field
     # `console/html.py` groups cards by.
@@ -298,6 +302,7 @@ def test_the_real_console_links_definition_loads():
         "Découverte réseau",
         "Assistant de pannes",
         "Time Machine",
+        "Services Linux",
     ):
         assert by_name[name].scope == "lan", name
     for name in ("Architecture", "Cockpit Santé"):

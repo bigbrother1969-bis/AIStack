@@ -282,3 +282,23 @@ links:
     path: /dock/
     scope: lan
     ai_callers: []
+  - name:
+      fr: Services Linux
+      en: Linux services
+    description:
+      fr: >-
+        Voir, par hôte, les services hors Docker qu'AIStack a trouvés
+        (MariaDB/MySQL, PostgreSQL, Apache, PHP) — leur état, leur
+        version installée, leurs ports en écoute et leur fichier de
+        configuration. Lecture seule ; le catalogue vient du dernier
+        scan, déclenché à la demande.
+      en: >-
+        See, by host, the services outside Docker AIStack found
+        (MariaDB/MySQL, PostgreSQL, Apache, PHP) — their state, their
+        installed version, their listening ports and their
+        configuration file. Read-only; the catalog comes from the last
+        scan, triggered on demand.
+    service: web_lan
+    path: /linux-services/
+    scope: lan
+    ai_callers: []

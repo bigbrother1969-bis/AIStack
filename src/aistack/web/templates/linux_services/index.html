@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t('linux_services.title') }}</title>
+  <style>
+    body { font-family: sans-serif; max-width: 1100px; margin: 2rem auto; color: #1f2933; }
+    header { margin-bottom: 1.5rem; }
+    .meta { color: #666; font-size: .85rem; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: #fafafa; }
+    .box h2 { margin: 0 0 .6rem; font-size: 1.05rem; font-family: ui-monospace, monospace; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #eee; vertical-align: top; }
+    code { background: #eef1f4; padding: .05rem .3rem; border-radius: 4px; }
+    .top { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1rem; font-size: .88rem; }
+    .top a { color: #1f6feb; text-decoration: none; }
+    .top a:hover { text-decoration: underline; }
+    .lang-switch { display: inline-flex; align-items: center; gap: .5rem; }
+    .lang-switch a, .lang-switch .lang-current { display: inline-flex; line-height: 0; }
+    .lang-switch .flag { width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px #dde4ed; opacity: .55; }
+    .lang-switch a:hover .flag { opacity: 1; }
+    .lang-switch .lang-current .flag { opacity: 1; box-shadow: 0 0 0 2px #16335c; }
+    .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .75rem; }
+    .badge.active { background: #dff6dd; color: #116329; }
+    .badge.inactive { background: #f0f0f0; color: #666; }
+    .badge.failed { background: #fde2e2; color: #8a1c1c; }
+    .badge.unknown { background: #fff1cc; color: #7d4e00; }
+    .empty { color: #666; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <a href="/console.html?lang={{ lang }}" title="{{ t('common.tooltip.back_to_console') }}">{{ t('common.console.back') }}</a>
+    <!--aistack:session-->
+    <nav class="lang-switch" aria-label="{{ t('common.language.switch_label') }}">
+      {% for option in language_options %}{% if option.current %}<span class="lang-current" lang="{{ option.code }}" title="{{ option.name }}" aria-current="true">{% else %}<a href="?lang={{ option.code }}" hreflang="{{ option.code }}" lang="{{ option.code }}" title="{{ option.name }}">{% endif %}{% if option.flag %}<img class="flag" src="{{ option.flag }}" alt="{{ option.name }}" width="24" height="16">{% else %}{{ option.name }}{% endif %}{% if option.current %}</span>{% else %}</a>{% endif %}{% endfor %}
+    </nav>
+  </div>
+  <header>
+    <h1>{{ t('linux_services.heading') }}</h1>
+    <p class="meta">{{ t('linux_services.meta') }}</p>
+  </header>
+
+  {% if error == 'missing' %}
+    <div class="box"><p>{{ t('linux_services.missing') }}</p></div>
+  {% elif error == 'invalid' %}
+    <div class="box"><p>{{ t('linux_services.invalid') }}</p></div>
+  {% elif not hosts %}
+    <div class="box"><p class="empty">{{ t('linux_services.empty') }}</p></div>
+  {% else %}
+    {% for host, items in hosts %}
+      <div class="box">
+        <h2>{{ host }}</h2>
+        <table>
+          <tr>
+            <th>{{ t('linux_services.col.service') }}</th>
+            <th>{{ t('linux_services.col.state') }}</th>
+            <th>{{ t('linux_services.col.version') }}</th>
+            <th>{{ t('linux_services.col.ports') }}</th>
+            <th>{{ t('linux_services.col.config') }}</th>
+          </tr>
+          {% for item in items %}
+            {% set state = item.metadata.get('unit_state', '') %}
+            <tr>
+              <td><code>{{ item.metadata.get('service', '') }}</code></td>
+              {% set state_label = t('linux_services.state.active') if state == 'active' else t('linux_services.state.inactive') if state == 'inactive' else t('linux_services.state.failed') if state == 'failed' else t('linux_services.state.unknown') %}
+              <td><span class="badge {{ state if state in ('active', 'inactive', 'failed') else 'unknown' }}">{{ state_label }}</span></td>
+              <td>{{ item.metadata.get('package_version') or t('linux_services.dash') }}</td>
+              <td>{{ item.metadata.get('listening_ports') or t('linux_services.dash') }}</td>
+              <td>{% if item.metadata.get('config_path') %}<code>{{ item.metadata.get('config_path') }}</code>{% else %}{{ t('linux_services.dash') }}{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </table>
+      </div>
+    {% endfor %}
+  {% endif %}
+</body>
+</html>

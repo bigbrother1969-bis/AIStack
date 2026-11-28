@@ -1,0 +1,21 @@
+# "Linux services" screen (LS3c,
+# CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md).
+
+title: "AIStack — Linux services"
+heading: "Linux services"
+meta: "The services outside Docker AIStack found on the network — MariaDB/MySQL, PostgreSQL, Apache, PHP —, by host. Read-only: the catalog comes from the last scan, triggered on demand (aistack.cli.linux_services_discover), never re-run by opening this page."
+missing: "No Linux services catalog yet: run a scan (aistack.cli.linux_services_discover) to fill it."
+invalid: "The Linux services catalog is not readable."
+empty: "The last scan found none of the four targeted services on the network."
+dash: "—"
+col:
+  service: "Service"
+  state: "State"
+  version: "Installed version"
+  ports: "Listening ports"
+  config: "Configuration file"
+state:
+  active: "active"
+  inactive: "inactive"
+  failed: "failed"
+  unknown: "unknown"

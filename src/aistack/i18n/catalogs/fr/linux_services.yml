@@ -1,0 +1,21 @@
+# Écran « Services Linux » (LS3c,
+# CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md).
+
+title: "AIStack — Services Linux"
+heading: "Services Linux"
+meta: "Les services hors Docker qu'AIStack a trouvés sur le réseau — MariaDB/MySQL, PostgreSQL, Apache, PHP —, par hôte. Lecture seule : le catalogue vient du dernier scan, déclenché à la demande (aistack.cli.linux_services_discover), jamais relancé par l'ouverture de cette page."
+missing: "Aucun catalogue de services Linux pour l'instant : lance un scan (aistack.cli.linux_services_discover) pour le remplir."
+invalid: "Le catalogue des services Linux n'est pas lisible."
+empty: "Le dernier scan n'a trouvé aucun des quatre services ciblés sur le réseau."
+dash: "—"
+col:
+  service: "Service"
+  state: "État"
+  version: "Version installée"
+  ports: "Ports en écoute"
+  config: "Fichier de configuration"
+state:
+  active: "actif"
+  inactive: "inactif"
+  failed: "en échec"
+  unknown: "inconnu"

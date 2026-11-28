@@ -285,6 +285,39 @@ def test_asking_the_ai_about_a_backup_anomaly_shows_its_three_opinions(generated
     assert "reason answer" in body
 
 
+def test_asking_about_any_anomalous_control_answers_not_just_backup_after_restart(generated: Path):
+    """Regression (found in production, 2026-11-28): the "Sauvegardes" gauge is the whole verdict
+    (`read_indicator`), not one named control — the button must find something to say whenever
+    ANY control is in anomaly, not only when `backup_after_restart` itself is."""
+
+    now = datetime.now(timezone.utc).isoformat()
+    (generated / "boot-check.json").write_text(
+        json.dumps(
+            {
+                "overall": "critical",
+                "anomalies": 1,
+                "checked_at": now,
+                "booted_at": now,
+                "results": [
+                    {"control": "backup_after_restart", "status": "ok", "summary": "nothing to report", "details": []},
+                    {"control": "memory_pressure", "status": "critical", "summary": "swap used at 62%", "details": []},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    web, engine = ai_client(generated)
+    reply = web.post("/simple/ask/backups")
+    assert reply.status_code == 303
+
+    body = web.get("/simple").text
+
+    assert [operation for operation, _ in engine.asked] == ["reason", "explain", "recommend"]
+    assert all(subject.startswith("boot_checks:memory_pressure") for _, subject in engine.asked)
+    assert "reason answer" in body
+
+
 def test_asking_the_ai_about_a_storage_shortage_shows_its_three_opinions(generated: Path, monkeypatch: pytest.MonkeyPatch):
     host = socket.gethostname()
     mount = generated / "volume"

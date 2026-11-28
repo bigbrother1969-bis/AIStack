@@ -68,6 +68,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from aistack.ai_runtime.reasoning_history import record_ai_reasoning
 from aistack.boot_checks.controls import ANOMALIES
+from aistack.boot_checks.definition import CRITICAL
 from aistack.boot_checks.screen import LEVELS as BOOT_CHECK_LEVELS, read_indicator
 from aistack.boot_checks.state import read_verdict
 from aistack.contracts.runtime_finding import MatchedLine, RuntimeFinding
@@ -97,11 +98,6 @@ router = APIRouter(dependencies=[PUBLIC, SIGNED_IN_ONLY])
 # one of them — it links to the dock instead (see module docstring).
 SECURITY, BACKUPS, STORAGE, UPDATES = "security", "backups", "storage", "updates"
 AI_DOMAINS = (SECURITY, BACKUPS, STORAGE)
-# The boot check that says a start fell in the backup window and the
-# backup domain (OPS-0006) found something: the one control of
-# `read_verdict(...).results` this screen's "Sauvegardes" gauge means.
-_BACKUP_CONTROL = "backup_after_restart"
-
 _RADIUS = 54
 _CIRCUMFERENCE = 2 * math.pi * _RADIUS
 _GREEN = "#2E7D32"
@@ -209,22 +205,31 @@ def _security_finding(request: Request) -> RuntimeFinding | None:
 
 
 def _backup_finding(request: Request) -> RuntimeFinding | None:
-    """The backup-after-restart control, as a finding, when it is to watch or worse."""
+    """The worst start-up-check anomaly — the same one `read_indicator` counts for the "Sauvegardes" gauge.
+
+    Not scoped to one named control: the gauge itself (`_backup_gauge`, via
+    `read_indicator`) reflects the whole verdict, every control of the
+    morning checks together, so the finding asked about must be the same
+    thing the gauge is complaining about, critical over warning (`overall`,
+    `aistack.boot_checks.state`), not a single control that may be fine
+    while others are not.
+    """
 
     verdict = read_verdict(request.app.state.generated_dir)
     if verdict is None:
         return None
 
-    result = next((item for item in verdict.results if item.control == _BACKUP_CONTROL), None)
-    if result is None or result.status not in ANOMALIES:
+    anomalous = [item for item in verdict.results if item.status in ANOMALIES]
+    if not anomalous:
         return None
 
+    result = next((item for item in anomalous if item.status == CRITICAL), anomalous[0])
     lines = [result.summary, *result.details[:8]]
     return RuntimeFinding(
         subject=f"boot_checks:{result.control}",
         signature="ADR-0032/boot_checks",
         interpretation=result.summary,
-        remediation="vérifie l'état de la sauvegarde de cet hôte",
+        remediation="vérifie l'état de ce contrôle du matin",
         confidence=result.status,
         grounding="boot checks",
         evidence=tuple(MatchedLine(LogEntry(offset=index, text=line)) for index, line in enumerate(lines) if line),

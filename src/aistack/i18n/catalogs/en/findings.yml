@@ -79,6 +79,17 @@ inventory_gap:
     interpretation: "{service} ({container}) is declared in service_categorization.yml but was not found running, neither locally nor in the last network discovery — the condition OPS-0004's seventh reference case names (technical debt, deployment misconfiguration, energy inefficiency, sustainability anomaly)."
     remediation: "Confirm whether {service} still exists — restore it if it should be running, or remove its declaration from service_categorization.yml if it no longer applies."
 
+linux_services_gap:
+  unit_failed:
+    interpretation: "{service} on {host} is reported failed by its own systemd unit — an internal inconsistency LS3a's own heuristics name, not a comparison to any declared inventory."
+    remediation: "Check {service}'s status and logs on {host} (systemctl status, journalctl -u) and restart or fix it — this stays reported as long as the unit remains failed."
+  installed_but_inactive:
+    interpretation: "{service} is installed on {host} but its systemd unit is inactive — an internal inconsistency LS3a's own heuristics name, not a comparison to any declared inventory."
+    remediation: "Confirm whether {service} should be running on {host} — start it if it should be, or uninstall it if it no longer has a reason to stay."
+  active_without_config:
+    interpretation: "{service} is active on {host} but no known configuration file was found for it — an internal inconsistency LS3a's own heuristics name, not a comparison to any declared inventory."
+    remediation: "Confirm where {service}'s configuration actually lives on {host} — LS1's declared path may not match this installation, or it may use a non-standard layout."
+
 consumption:
   statement:
     interpretation: "{container} used {cpu}% CPU, at or above the {threshold}% threshold, with no declared resource expectation in resource_priority.yml — resource consumed for no declared functional benefit ({qualification})."

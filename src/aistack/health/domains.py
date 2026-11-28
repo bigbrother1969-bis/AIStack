@@ -28,6 +28,7 @@ from aistack.data_budget.health import data_budget_domain
 from aistack.health.cockpit import HealthCockpit, HealthDomain
 from aistack.hosts.health import hosts_domain
 from aistack.kernel.bootstrap import registered_providers
+from aistack.kernel.catalog import catalog_from_dict
 from aistack.kernel.registries import ProviderRegistry
 from aistack.pra.scheduled import with_scheduled
 from aistack.pra.yaml import load_pra_tests_yaml
@@ -44,6 +45,7 @@ from aistack.runtime.container_distress import find_container_distress
 from aistack.runtime.evaluate_backup import evaluate_backup
 from aistack.runtime.evaluate_gpu import evaluate_gpu
 from aistack.runtime.evaluate_inventory_gap import evaluate_inventory_gap
+from aistack.runtime.evaluate_linux_services_gap import evaluate_linux_services_gap
 from aistack.runtime.evaluate_pra_tests import evaluate_pra_tests
 from aistack.runtime.evaluate_services import evaluate_services
 from aistack.runtime.evaluate_storage import evaluate_storage
@@ -53,6 +55,7 @@ from aistack.runtime.inventory_gap import (
     discovered_containers_from_network_observation,
     find_inventory_gaps,
 )
+from aistack.runtime.linux_services_gap import find_linux_services_anomalies
 from aistack.runtime.pra_test_gap import find_pra_test_gaps, find_undeclared_pra_tests
 from aistack.runtime.restart_loop import restart_loop_findings
 from aistack.runtime.storage_shortage import find_storage_shortage
@@ -62,6 +65,7 @@ PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY_ROOT = PACKAGE_ROOT.parents[1]
 
 NETWORK_OBSERVATION = Path("reports") / "generated" / "network-docker-observation.json"
+LINUX_SERVICES_CATALOG = Path("reports") / "generated" / "linux-services-catalog.json"
 
 
 def _network_observation() -> Path:
@@ -75,6 +79,19 @@ def _network_observation() -> Path:
     here = Path.cwd() / NETWORK_OBSERVATION
 
     return here if here.exists() else REPOSITORY_ROOT / NETWORK_OBSERVATION
+
+
+def _linux_services_catalog() -> Path:
+    """
+    The last `linux_services.discover` output (LS3a): same search order
+    as `_network_observation`, and for the same reason — there is no
+    live-collecting provider to call for an SSH-scanned catalog, so the
+    domain reads whatever the on-demand task last wrote to disk.
+    """
+
+    here = Path.cwd() / LINUX_SERVICES_CATALOG
+
+    return here if here.exists() else REPOSITORY_ROOT / LINUX_SERVICES_CATALOG
 
 
 @dataclass(frozen=True)
@@ -101,6 +118,8 @@ class HealthSources:
     )
     # An output, not a shipped definition; optional data.
     network_docker_observation: Path = field(default_factory=lambda: _network_observation())
+    # An output, not a shipped definition; optional data (LS3b).
+    linux_services_catalog: Path = field(default_factory=lambda: _linux_services_catalog())
     # The health-score weights (OPS-0008), not scoped by host.
     score_weights: Path = configured(
         PACKAGE_ROOT / "health" / "definitions" / "health_score_weights.yml"
@@ -377,6 +396,54 @@ def inventory_gap_domain(providers: ProviderRegistry | None = None) -> HealthDom
     )
 
 
+def linux_services_gap_domain() -> HealthDomain:
+    """
+    Linux services (LS3b,
+    `CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md`): the
+    internal anomalies LS3a's heuristics find in the last
+    `linux_services.discover` catalog — a unit failed, installed but
+    inactive, or active without a known configuration. Never a
+    comparison to a declared inventory, unlike `inventory_gap_domain`
+    (LS3d, not engaged).
+
+    Reads the catalog LS3a's own task last wrote to disk, never a live
+    SSH scan: that scan is costly enough that `linux_services.discover`
+    already runs it on demand, not on every cockpit read.
+    """
+
+    if not SOURCES.linux_services_catalog.exists():
+        return HealthDomain(
+            name="Services Linux",
+            instrumented=False,
+            note=(
+                f"no Linux services catalog at {SOURCES.linux_services_catalog}; "
+                f"run linux_services.discover to populate it"
+            ),
+        )
+
+    try:
+        catalog = catalog_from_dict(
+            json.loads(SOURCES.linux_services_catalog.read_text(encoding="utf-8"))
+        )
+    except (ValueError, OSError, KeyError, TypeError) as error:
+        return HealthDomain(
+            name="Services Linux",
+            instrumented=False,
+            note=(
+                f"Linux services catalog not readable ({error}); "
+                f"anomalies are not checked"
+            ),
+        )
+
+    anomalies = find_linux_services_anomalies(catalog)
+
+    return HealthDomain(
+        name="Services Linux",
+        instrumented=True,
+        findings=evaluate_linux_services_gap(anomalies),
+    )
+
+
 def build_cockpit(hostname: str, providers: ProviderRegistry | None = None) -> HealthCockpit:
     # One Kernel for the whole cockpit: every domain reads through the
     # same registered providers.
@@ -391,6 +458,7 @@ def build_cockpit(hostname: str, providers: ProviderRegistry | None = None) -> H
             pra_tests_domain(),
             uncovered_state_domain(),
             inventory_gap_domain(providers),
+            linux_services_gap_domain(),
             hosts_domain(),
             data_budget_domain(),
         )

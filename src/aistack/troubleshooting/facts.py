@@ -40,6 +40,7 @@ HOW_TO = {
     PRA_TESTS: "pra_tests",
     UNCOVERED_STATE: "uncovered_state",
     "Écarts d'inventaire": "inventory_gap",
+    "Services Linux": "linux_services_gap",
     "Hôtes": "hosts",
     "Données d'AIStack": "data_budget",
 }

@@ -14,6 +14,7 @@ domain:
   pra_tests: "Tests PRA"
   uncovered_state: "État persistant"
   inventory_gap: "Écarts d'inventaire"
+  linux_services_gap: "Services Linux"
   hosts: "Hôtes"
   data_budget: "Données d'AIStack"
 domain_state:

@@ -33,6 +33,7 @@ monkeypatched path.
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -40,6 +41,7 @@ import pytest
 
 from tests.conftest import use_source
 
+from aistack.catalog.linux_services import LinuxServicesCatalogBuilder
 from aistack.cli import health_render as cli
 from aistack.health import domains
 from aistack.health.domains import build_cockpit
@@ -57,6 +59,7 @@ _DOMAIN_NAMES = {
     "Tests PRA",
     "État persistant",
     "Écarts d'inventaire",
+    "Services Linux",
     "Hôtes",
     "Données d'AIStack",
 }
@@ -235,16 +238,18 @@ def test_a_missing_storage_threshold_definition_is_not_instrumented(
     assert "no storage-threshold definition at" in storage.note
 
 
-def test_all_nine_domains_are_always_present(monkeypatch, tmp_path):
+def test_all_ten_domains_are_always_present(monkeypatch, tmp_path):
     """
     `PLAN-J7` § 1's domain vocabulary, reopened from four to five on
     the owner's own explicit decision, 2026-09-23 (Storage, Services,
     Sauvegarde/PRA, GPU, and Tests PRA — `PLAN-J11` § 11.9.1's third
     and last named gap, reopened and closed the same day), from five
-    to six, 2026-09-30 (État persistant — 1.6 tranche 2, R9), and from
+    to six, 2026-09-30 (État persistant — 1.6 tranche 2, R9), from
     six to seven the same day (Écarts d'inventaire — 1.6 tranche 3,
-    R9) — every build lists all seven, whatever their instrumented
-    state, never silently fewer (`FDN-0003` Article 12).
+    R9), and from nine to ten, 2026-11-28 (Services Linux — LS3b,
+    `CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md`) —
+    every build lists all ten, whatever their instrumented state,
+    never silently fewer (`FDN-0003` Article 12).
     """
 
     use_source(monkeypatch, "storage_thresholds", tmp_path / "absent.yml")
@@ -253,6 +258,7 @@ def test_all_nine_domains_are_always_present(monkeypatch, tmp_path):
     use_source(monkeypatch, "pra_tests", tmp_path / "absent.yml")
     use_source(monkeypatch, "backup_strategy", tmp_path / "absent.yml")
     use_source(monkeypatch, "categorization", tmp_path / "absent.yml")
+    use_source(monkeypatch, "linux_services_catalog", tmp_path / "absent.json")
     monkeypatch.setattr("aistack.providers.docker.DockerProvider", lambda: FakeDockerProvider(states=[]))
 
     cockpit = build_cockpit("test-host")
@@ -888,6 +894,126 @@ def test_the_default_categorization_path_matches_architecture_render():
     from aistack.tasks import architecture_render
 
     assert domains.SOURCES.categorization == architecture_render.DEFAULT_CATEGORIZATION
+
+
+# --------------------------------------------------------------------
+# linux_services_gap_domain — LS3b,
+# `CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md`. Reads the
+# catalog LS3a's own task last wrote to disk, never a live SSH scan
+# (there is no live-collecting provider to call here, unlike Docker's
+# domain) — the same reasoning `_network_observation` already states
+# for `network_docker_observation`.
+# --------------------------------------------------------------------
+
+
+def linux_services_observation(*hosts: dict) -> dict:
+    return {
+        "provider": {"id": "aistack.provider.linux_services"},
+        "collected_at": "2026-11-28T12:00:00+00:00",
+        "linux_services": {"cidr": "192.168.1.0/24", "hosts": list(hosts)},
+    }
+
+
+def linux_services_host(host: str, *services: dict, ssh_username: str = "pi") -> dict:
+    return {"host": host, "ssh_username": ssh_username, "services": list(services)}
+
+
+def linux_service(
+    name: str,
+    *,
+    unit_state: str = "active",
+    package_version: str | None = "1.0",
+    config_path: str | None = "/etc/example.conf",
+) -> dict:
+    entry: dict = {
+        "service": name,
+        "unit_state": unit_state,
+        "listening_ports": [],
+        "config_path": config_path,
+        "observed_at": "2026-11-28T12:00:00+00:00",
+    }
+    if package_version is not None:
+        entry["package_version"] = package_version
+    return entry
+
+
+def write_linux_services_catalog(path: Path, *hosts: dict) -> None:
+    catalog = LinuxServicesCatalogBuilder().build(linux_services_observation(*hosts))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(asdict(catalog)), encoding="utf-8")
+
+
+def test_a_failed_unit_in_the_catalog_is_an_alert(monkeypatch, tmp_path):
+    path = tmp_path / "linux-services-catalog.json"
+    write_linux_services_catalog(
+        path,
+        linux_services_host("192.168.1.40", linux_service("mariadb", unit_state="failed")),
+    )
+    use_source(monkeypatch, "linux_services_catalog", path)
+
+    domain = domains.linux_services_gap_domain()
+
+    assert domain.instrumented is True
+    assert len(domain.findings) == 1
+    assert domain.findings[0].subject == "mariadb (192.168.1.40)"
+    assert domain.findings[0].qualifications == (
+        "OPS-0004/technical-debt",
+        "OPS-0004/deployment-misconfiguration",
+        "OPS-0004/energy-inefficiency",
+        "OPS-0004/sustainability-anomaly",
+    )
+
+
+def test_a_consistent_catalog_reads_as_clean(monkeypatch, tmp_path):
+    path = tmp_path / "linux-services-catalog.json"
+    write_linux_services_catalog(
+        path,
+        linux_services_host("192.168.1.40", linux_service("mariadb", unit_state="active")),
+    )
+    use_source(monkeypatch, "linux_services_catalog", path)
+
+    domain = domains.linux_services_gap_domain()
+
+    assert domain.instrumented is True
+    assert domain.findings == ()
+
+
+def test_a_missing_catalog_is_not_instrumented(monkeypatch, tmp_path):
+    use_source(monkeypatch, "linux_services_catalog", tmp_path / "absent.json")
+
+    domain = domains.linux_services_gap_domain()
+
+    assert domain.instrumented is False
+    assert "no Linux services catalog at" in domain.note
+
+
+def test_a_corrupt_catalog_is_not_instrumented(monkeypatch, tmp_path):
+    path = tmp_path / "linux-services-catalog.json"
+    path.write_text("not valid json", encoding="utf-8")
+    use_source(monkeypatch, "linux_services_catalog", path)
+
+    domain = domains.linux_services_gap_domain()
+
+    assert domain.instrumented is False
+    assert "not readable" in domain.note
+
+
+def test_the_catalog_path_name_matches_the_discover_task(monkeypatch, tmp_path):
+    """
+    Not the fixed `configured(...)` path `categorization` has:
+    `linux_services_catalog` is an output the discover task writes at
+    run time, so its default is computed the same way
+    `network_docker_observation`'s is (`_linux_services_catalog`) —
+    this only pins the file name both ends agree on.
+    """
+
+    from aistack.tasks import linux_services_discover
+
+    monkeypatch.chdir(tmp_path)
+
+    assert domains._linux_services_catalog().name == (
+        Path(linux_services_discover.DEFAULT_GENERATED_DIR) / "linux-services-catalog.json"
+    ).name
 
 
 # --------------------------------------------------------------------

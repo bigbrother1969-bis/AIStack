@@ -12,6 +12,7 @@ domain:
   pra_tests: "DR tests"
   uncovered_state: "Uncovered state"
   inventory_gap: "Inventory gaps"
+  linux_services_gap: "Linux services"
   hosts: "Hosts"
   data_budget: "AIStack's data"
 domain_state:

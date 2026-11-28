@@ -78,6 +78,17 @@ inventory_gap:
     interpretation: "{service} ({container}) est déclaré dans service_categorization.yml mais ne tourne nulle part, ni sur cet hôte ni dans la dernière découverte réseau — la situation que nomme le septième cas de référence d'OPS-0004 (dette technique, mauvaise configuration du déploiement, inefficacité énergétique, anomalie de durabilité)."
     remediation: "Vérifier si {service} existe toujours — le relancer s'il devrait tourner, ou retirer sa déclaration de service_categorization.yml s'il n'a plus lieu d'être."
 
+linux_services_gap:
+  unit_failed:
+    interpretation: "{service} sur {host} est signalé en échec par sa propre unité systemd — une incohérence interne que les heuristiques propres à LS3a nomment, pas une comparaison à un inventaire déclaré."
+    remediation: "Vérifier l'état et les journaux de {service} sur {host} (systemctl status, journalctl -u), puis le relancer ou le corriger — il reste signalé tant que l'unité demeure en échec."
+  installed_but_inactive:
+    interpretation: "{service} est installé sur {host} mais son unité systemd est inactive — une incohérence interne que les heuristiques propres à LS3a nomment, pas une comparaison à un inventaire déclaré."
+    remediation: "Vérifier si {service} devrait tourner sur {host} — le démarrer si c'est le cas, ou le désinstaller s'il n'a plus lieu d'être."
+  active_without_config:
+    interpretation: "{service} est actif sur {host} mais aucun fichier de configuration connu n'a été trouvé pour lui — une incohérence interne que les heuristiques propres à LS3a nomment, pas une comparaison à un inventaire déclaré."
+    remediation: "Vérifier où se trouve réellement la configuration de {service} sur {host} — le chemin déclaré par LS1 peut ne pas correspondre à cette installation, ou elle peut suivre une disposition non standard."
+
 consumption:
   statement:
     interpretation: "{container} a consommé {cpu} % de CPU, au niveau ou au-dessus du seuil de {threshold} %, sans aucune attente de ressources déclarée dans resource_priority.yml — une ressource consommée sans bénéfice fonctionnel déclaré ({qualification})."

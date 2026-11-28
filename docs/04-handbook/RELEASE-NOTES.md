@@ -7,11 +7,11 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 1.23
+  version: 1.24
   status: Draft
   owner: Foundation
   created: 2026-09-04
-  updated: 2026-11-27
+  updated: 2026-11-28
 
 relations:
   references:
@@ -37,6 +37,69 @@ bottom. An entry is written when the version is bumped, per `OPS-0002` §
 *Recording what's new* — `GOV-0002/OS-055`. This document does not replace
 `docker-compose.yml`, which is where the digest that proves a build lives;
 it says what the build was *for*.
+
+---
+
+## 2.4.0 — 2026-11-28
+
+**AIStack now manages roles for your existing sign-in accounts, discovers the Linux services
+running outside Docker and compares them with what you declare, and the simplified console's
+"Ask the AI" button answers for real instead of standing in for one. `latest` names this
+version.**
+
+### What you may notice
+
+- **Profiles, managed.** From Settings, an admin assigns or revokes the admin or user role for
+  any sign-in account you already have — even before its first connection. A revocation closes
+  a session already open, not only a future sign-in. Every change is logged: who, what, when.
+  Signing in now lands a `user` on the simplified console by default and an admin on the full
+  one; a page asked for directly is always honoured instead. `ADR-0034`.
+- **Linux services, outside Docker.** The same scan that already finds your Docker hosts now
+  also asks each one it reaches, for MariaDB/MySQL, PostgreSQL, Apache and PHP: installed,
+  running, listening, configured — kept in its own catalog, on request, like the scan it rides
+  along with. Three things it notices by itself show up in the health cockpit, next to Docker's
+  own inventory gaps, and on a new local-network screen, *Services Linux*: a unit that failed, one
+  installed but not running, one running with no configuration found. An optional declaration,
+  host by host, lets it say which service you expected and it did not see, and which one it saw
+  and you did not expect. `ADR-0035`.
+- **The simplified console answers for real.** Built for someone who is not an administrator —
+  four gauges, Sécurité, Sauvegardes, Espace disque, Mises à jour — its "Demander à l'IA" button
+  used to be a mock. Under Sécurité, Sauvegardes or Espace disque it now asks the same AI Runtime
+  used elsewhere: a plain-language explanation and a suggestion to read, in the background, never
+  an action taken on its own — reading it and acting by hand (or asking someone) is the whole
+  point. Mises à jour still points to the Quai, where that domain is already governed for real.
+  `ADR-0033`.
+
+### To do when upgrading
+
+- Set `AISTACK_VERSION=2.4.0` in `.env`, then `docker compose pull && docker compose up -d`.
+- **Profiles:** nothing to declare — the `aistack_admins` Pocket ID group and the local fallback
+  account keep working exactly as before. Use Settings → Profils to pre-assign a role to an
+  identifier, or change one.
+- **Linux services:** nothing to declare to get the observation, its catalog and its internal
+  anomalies. To also compare against what you expect, add hosts and services to
+  `./config/linux_services_inventory.yml` (empty as shipped).
+- **The console's AI button** needs nothing new: it uses the AI-Engine Manager and the policy
+  already configured for *Poser une question* and the other screens that ask an AI.
+
+### Not changed
+
+The Cybersecurity Manager, the start-up checks, the Quai and the rest of 2.3.1 work as before.
+Your `./config` and your data are kept.
+
+### Known limits
+
+- A profile pre-assigned to an identifier that never signs in just stays listed — it is not, by
+  itself, a risk.
+- Linux services are observed on request, like the network scan they share a run with — never on
+  a schedule of their own.
+- The console's suggestion is text to read, never an action: an anomaly is closed by actually
+  fixing it, by hand or by asking someone, not by reading the suggestion.
+- A service that only listens on a Unix socket (PHP-FPM, often) is never flagged for that alone —
+  a real false positive the observation deliberately does not raise.
+
+`pytest -q` — 4589 passed; `mypy` — 702 files; 73 knowledge artifacts,
+`blocking: 0   warnings: 0   clean: True`.
 
 ---
 

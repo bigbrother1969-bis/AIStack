@@ -9,9 +9,9 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 18
+  version: 19
   created: 2026-07-04
-  updated: 2026-11-27
+  updated: 2026-11-28
 ---
 
 # AIStack
@@ -30,20 +30,47 @@ AIStack does not aim to build the most powerful infrastructure.
 
 **Its ambition is to build the best understood and most sustainable one.**
 
-**New in 2.3 — AIStack checks by itself, after every restart, what a person used to check
-by hand: see [What is new in 2.3](#what-is-new-in-23) below.** Since 2.2: the read-only
-Cybersecurity Manager, the AI policy and the footprint, in
+**New in 2.4 — AIStack manages who may do what on your own sign-in accounts, finds the Linux
+services running outside Docker, and the simplified console's "Ask the AI" button answers for
+real: see [What is new in 2.4](#what-is-new-in-24) below.** Since 2.3: the start-up checks. Since
+2.2: the read-only Cybersecurity Manager, the AI policy and the footprint, in
 [What was new in 2.2](#what-was-new-in-22). Since 2.1: why AIStack brings its own
 principles back, and how, in
 [Governed Heritage Engineering in AIStack 2.1](docs/04-handbook/GHE-IN-AISTACK.md).
 
 ---
 
-## What is new in 2.3
+## What is new in 2.4
+
+AIStack 2.4 answers who may do what, gives a plain console to someone who is not an
+administrator, and finds what runs on a host outside Docker.
+
+- **Profiles.** An admin assigns or revokes the admin or user role for any sign-in account you
+  already have, even before its first connection, from Settings; a revocation closes a session
+  already open. A `user` now lands on the simplified console by default, an admin on the full
+  one. `ADR-0034`.
+- **Linux services, outside Docker.** The scan that already finds your Docker hosts now also
+  asks each one about MariaDB/MySQL, PostgreSQL, Apache and PHP, keeps its own catalog, and
+  notices a failed unit, one installed but not running, or one running unconfigured — in the
+  health cockpit and on a new screen. An optional declaration compares it with what you expect.
+  `ADR-0035`.
+- **The simplified console answers for real.** Its "Ask the AI" button, a mock until now, asks
+  the same AI Runtime used elsewhere for a plain-language explanation and a suggestion — never
+  an action taken on its own. `ADR-0033`.
+
+*Everything that changed, version by version, in plain language:*
+[`docs/04-handbook/RELEASE-NOTES.md`](docs/04-handbook/RELEASE-NOTES.md).
+
+---
+
+## What was new in 2.3
 
 AIStack 2.3 answers the question asked after every restart or power cut: *is
 everything back, and is anything about to fail?* It reads the facts of the host, the code
-judges them against a declaration you own, and the AI only explains.
+judges them against a declaration you own, and the AI only explains. Version 2.3.1 is a patch
+release of the same checks: what comes back, what happened just before an anomaly, explanations
+that rest on cleaned lines of the logs, the quality of the AI engine itself, and the wear of an
+SSD.
 
 - **Start-up checks.** The health strip says *Start: all well for 5 h 12*, or what is to
   watch or to fix; the *Start-up checks* screen says which control, which names, and since
@@ -58,10 +85,6 @@ judges them against a declaration you own, and the AI only explains.
   snapshots) must be recent; the restore tests you recorded must have passed lately; a
   certificate or a domain that is about to expire is said weeks before.
 - **A history.** What changed, machine by machine, with its date, and never a line of a log.
-
-Version 2.3.1 is a patch release of the same checks: what comes back, what happened just
-before an anomaly, explanations that rest on cleaned lines of the logs, the quality of the AI
-engine itself, and the wear of an SSD.
 
 *Everything that changed, version by version, in plain language:*
 [`docs/04-handbook/RELEASE-NOTES.md`](docs/04-handbook/RELEASE-NOTES.md).
@@ -183,8 +206,28 @@ explain and act on it:
 
 AIStack transforms observations into sustainable knowledge assets.
 
-### Concrete capabilities, as of 2.3.1
+### Concrete capabilities, as of 2.4.0
 
+- **Profiles — new as of 2.4.0** — an admin assigns or revokes, from Settings, the admin or
+  user role of any sign-in account you already have, even before its first connection; every
+  change is logged, who did what and when. A revocation closes a session already open, not only
+  a future sign-in. At sign-in, a `user` now lands on the simplified console by default, an
+  admin on the full one; a page asked for directly is always honoured instead.
+  [`ADR-0034`](docs/01-architecture/adr/ADR-0034-Managing-User-Profiles.md).
+- **The simplified console, for someone who is not an administrator — new as of 2.4.0** — four
+  gauges (Sécurité, Sauvegardes, Espace disque, Mises à jour) read the same facts the rest of
+  AIStack already judges. Under Sécurité, Sauvegardes or Espace disque, "Demander à l'IA" asks
+  the AI Runtime, in the background, for a plain-language explanation and a suggestion to
+  read — never an action taken on its own; Mises à jour points to the Quai instead, where that
+  domain is already governed for real.
+  [`ADR-0033`](docs/01-architecture/adr/ADR-0033-Console-Simplifiee.md).
+- **Linux services, outside Docker — new as of 2.4.0** — the network scan that already finds
+  your Docker hosts also asks each one, for MariaDB/MySQL, PostgreSQL, Apache and PHP: installed,
+  running, listening, configured, kept in its own catalog, on request. A failed unit, one
+  installed but not running, or one running with no configuration found shows up in the health
+  cockpit and on a new *Services Linux* screen; an optional declaration, host by host, compares
+  the catalog with what you expect.
+  [`ADR-0035`](docs/01-architecture/adr/ADR-0035-Linux-Services-Provider.md).
 - **Start-up checks — new as of 2.3.0** — after every start of a machine, AIStack reads
   the facts of the host (containers, failed units, mounts, firewall, how the previous run
   ended, the UPS), of Uptime Kuma, Scrutiny and Beszel, of your copies, restore tests,
@@ -252,7 +295,7 @@ AIStack transforms observations into sustainable knowledge assets.
   and the fingerprints before and after. The hard links of a selection are made
   by their own operation, `selection.materialise`.
 - **A declaration edited by hand is seen — new as of 2.1.0** — the vigil compares
-  each of the 30 declarations with the copy it saw last. A hand edit is kept
+  each of the 31 declarations with the copy it saw last. A hand edit is kept
   (`<name>.avant-observe-<date>`) and recorded as made *by hand on the host*,
   by its fingerprints and never its content. A file its loader no longer reads is
   reported once to Gotify, urgently, with the loader's own words and the last copy
@@ -662,9 +705,9 @@ got past its absence.
   and criteria 2.5 and 2.6 of the official validation suite (`STD-0300`) fail the
   day the bundle is no longer `clean: True`.
 
-**As of 2.3.1**: `pytest -q` — **4420 passed**; `ruff check src tests` — all
-checks passed; `mypy` — no issues found in **679 source files**;
-`python -m aistack.cli.knowledge_integrity` — **70 knowledge artifacts**,
+**As of 2.4.0**: `pytest -q` — **4589 passed**; `ruff check src tests` — all
+checks passed; `mypy` — no issues found in **702 source files**;
+`python -m aistack.cli.knowledge_integrity` — **73 knowledge artifacts**,
 `blocking: 0   warnings: 0   clean: True`.
 
 The metrics quoted above and in `docs/04-handbook/RELEASE-NOTES.md` — test

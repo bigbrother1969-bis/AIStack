@@ -62,8 +62,9 @@ ANYONE = {
 # Sign-in itself, whose own checks (CSRF, password) answer for it, and
 # the installation assistant, whose token does.
 SIGN_IN_ACTIONS = {"/logout", "/login/local", "/setup/step/x"}
-# The two actions every signed-in person may take: asking a question and clearing it (ADR-0029 § 12).
-USER_ACTIONS = {"/ask/ask", "/ask/new"}
+# The two actions every signed-in person may take: asking a question and clearing it (ADR-0029 § 12);
+# and the simplified console's own "Demander à l'IA" button (CN4) — a `user` profile's whole point.
+USER_ACTIONS = {"/ask/ask", "/ask/new", "/simple/ask/x"}
 
 
 def build(tmp_path: Path, provider: FakeProvider | None = None):

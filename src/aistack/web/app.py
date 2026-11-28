@@ -27,7 +27,7 @@ from aistack.priority.screen import Discover, discover_containers
 from aistack.kernel.bootstrap import create_kernel
 from aistack.selection.screen import SyncthingStatus, read_syncthing
 from aistack.troubleshooting.findings import CollectFindings, qualified_findings
-from aistack.ai_runtime.call_journal import PORTAL_CHAT, SECURITY_PAGE, TROUBLESHOOTING, journaled
+from aistack.ai_runtime.call_journal import PORTAL_CHAT, SECURITY_PAGE, SIMPLE_CONSOLE, TROUBLESHOOTING, journaled
 from aistack.portal import chat as portal_chat
 from aistack.troubleshooting.guide import AskAI, ai_destination, ask_managed
 from aistack.timemachine.screen import ExpiringValue, live_network_tree
@@ -141,6 +141,7 @@ def create_app(
     engine_starting: Callable[[], str] | None = None,
     ask_portal: AskAI | None = None,
     portal_destination: Callable[[], Any] | None = None,
+    ask_simple_console: AskAI | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="AIStack",
@@ -198,6 +199,13 @@ def create_app(
     app.state.ask_portal = journaled(ask_portal or partial(ask_managed, PORTAL_CHAT), PORTAL_CHAT, journal)
     app.state.portal_destination = portal_destination if portal_destination is not None else portal_chat.destination
     app.state.portal_exchanges = portal_chat.Exchanges()
+    # The simplified console's "Demander à l'IA" button (CN4): policy-routed like the page for
+    # everyone, never pinned to the local engine like the Security page — its matter is always
+    # one of AIStack's own findings, never anything typed.
+    app.state.ask_simple_console = journaled(
+        ask_simple_console or partial(ask_managed, SIMPLE_CONSOLE), SIMPLE_CONSOLE, journal
+    )
+    app.state.simple_console_sessions = {}
     # The CPU findings last listed: a reading is an instant, so the one
     # clicked may be gone a second later.
     app.state.troubleshooting_listed = {}

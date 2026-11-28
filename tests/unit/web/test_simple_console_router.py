@@ -13,6 +13,7 @@ import json
 import socket
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 import pytest
@@ -21,6 +22,7 @@ from fastapi.testclient import TestClient
 from tests.conftest import use_source
 from tests.unit.web_signed_in import as_user, signed_in
 
+from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
 from aistack.dock.proposals import FAILED, Proposal, proposals_dir, save
 from aistack.i18n import Language, Languages
 from aistack.web.app import create_app
@@ -151,7 +153,9 @@ hosts:
     assert body.count("Demander à l'IA de régler ça") == 1
 
 
-def test_a_failed_update_proposal_shows_the_ai_button(generated: Path):
+def test_a_failed_update_proposal_shows_the_dock_link(generated: Path):
+    """CN4: "Mises à jour" never asks the AI — it links to the dock, whose proposals are already governed."""
+
     proposals_dir(generated).mkdir(parents=True, exist_ok=True)
     save(
         generated,
@@ -169,10 +173,11 @@ def test_a_failed_update_proposal_shows_the_ai_button(generated: Path):
     body = signed_in(client(generated)).get("/simple").text
 
     assert "Une mise à jour a échoué" in body
-    assert body.count("Demander à l'IA de régler ça") == 1
+    assert 'href="/dock/"' in body
+    assert "Demander à l'IA de régler ça" not in body
 
 
-def test_a_pending_update_proposal_shows_the_ai_button(generated: Path):
+def test_a_pending_update_proposal_shows_the_dock_link(generated: Path):
     save(
         generated,
         Proposal(
@@ -188,4 +193,145 @@ def test_a_pending_update_proposal_shows_the_ai_button(generated: Path):
     body = signed_in(client(generated)).get("/simple").text
 
     assert "Une mise à jour attend une décision" in body
-    assert body.count("Demander à l'IA de régler ça") == 1
+    assert 'href="/dock/"' in body
+    assert "Demander à l'IA de régler ça" not in body
+
+
+class _Engine:
+    """Records what it is asked, without ever leaving the test (CN4)."""
+
+    def __init__(self, reachable: bool = True) -> None:
+        self.reachable = reachable
+        self.asked: list[tuple[str, str]] = []
+
+    def ask(self, finding: Any, operation: str, language: str, context: str = "") -> AIRuntimeAnswer:
+        self.asked.append((operation, finding.subject))
+        return AIRuntimeAnswer(
+            operation=operation,
+            subject=finding.subject,
+            model="qwen-local",
+            prompt="p",
+            response=f"{operation} answer" if self.reachable else "",
+            reachable=self.reachable,
+            unreachable_reason="" if self.reachable else "Ollama did not answer within 60 seconds",
+            language=language,
+        )
+
+
+def ai_client(generated: Path, engine: _Engine | None = None, port: int = LAN_PORT) -> tuple[TestClient, _Engine]:
+    engine = engine or _Engine()
+    app = create_app(
+        generated,
+        LISTENERS,
+        LANGUAGES,
+        ask_simple_console=engine.ask,
+        run_in_background=lambda job: job(),
+    )
+    return signed_in(TestClient(app, base_url=f"http://testserver:{port}", follow_redirects=False)), engine
+
+
+def test_asking_the_ai_about_a_security_finding_shows_its_three_opinions(generated: Path):
+    (generated / "security-assessment.json").write_text(
+        json.dumps({"security": {"findings": [{"key": "exposure.port", "severity": "fix", "title": "x"}]}}),
+        encoding="utf-8",
+    )
+
+    web, engine = ai_client(generated)
+    reply = web.post("/simple/ask/security")
+    assert reply.status_code == 303
+
+    body = web.get("/simple").text
+
+    assert [operation for operation, _ in engine.asked] == ["reason", "explain", "recommend"]
+    assert all(subject.startswith("security:") for _, subject in engine.asked)
+    assert "reason answer" in body
+    assert "explain answer" in body
+    assert "recommend answer" in body
+    # Asked once: a second click while answered does nothing new.
+    assert web.post("/simple/ask/security").status_code == 303
+    assert len(engine.asked) == 3
+
+
+def test_asking_the_ai_about_a_backup_anomaly_shows_its_three_opinions(generated: Path):
+    now = datetime.now(timezone.utc).isoformat()
+    (generated / "boot-check.json").write_text(
+        json.dumps(
+            {
+                "overall": "critical",
+                "anomalies": 1,
+                "checked_at": now,
+                "booted_at": now,
+                "results": [
+                    {
+                        "control": "backup_after_restart",
+                        "status": "critical",
+                        "summary": "the start fell in the backup window and the backup domain has 1 finding(s)",
+                        "details": [],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    web, engine = ai_client(generated)
+    reply = web.post("/simple/ask/backups")
+    assert reply.status_code == 303
+
+    body = web.get("/simple").text
+
+    assert [operation for operation, _ in engine.asked] == ["reason", "explain", "recommend"]
+    assert all(subject.startswith("boot_checks:backup_after_restart") for _, subject in engine.asked)
+    assert "reason answer" in body
+
+
+def test_asking_the_ai_about_a_storage_shortage_shows_its_three_opinions(generated: Path, monkeypatch: pytest.MonkeyPatch):
+    host = socket.gethostname()
+    mount = generated / "volume"
+    mount.mkdir()
+    thresholds = generated / "storage_thresholds.yml"
+    thresholds.write_text(
+        f"""
+hosts:
+  - host: {host}
+    thresholds:
+      - mount: {mount}
+        kind: free_bytes
+        free_gb: 999999999
+""",
+        encoding="utf-8",
+    )
+    use_source(monkeypatch, "storage_thresholds", thresholds)
+
+    web, engine = ai_client(generated)
+    reply = web.post("/simple/ask/storage")
+    assert reply.status_code == 303
+
+    body = web.get("/simple").text
+
+    assert [operation for operation, _ in engine.asked] == ["reason", "explain", "recommend"]
+    assert "reason answer" in body
+
+
+def test_unreachable_engine_shows_the_unreachable_message(generated: Path):
+    (generated / "security-assessment.json").write_text(
+        json.dumps({"security": {"findings": [{"key": "exposure.port", "severity": "fix", "title": "x"}]}}),
+        encoding="utf-8",
+    )
+
+    web, _ = ai_client(generated, _Engine(reachable=False))
+    web.post("/simple/ask/security")
+
+    body = web.get("/simple").text
+
+    assert "reason answer" not in body
+    assert "délai déclaré (60" in body
+
+
+def test_asking_about_an_unknown_domain_does_nothing(generated: Path):
+    web, engine = ai_client(generated)
+
+    reply = web.post("/simple/ask/updates")
+
+    assert reply.status_code == 303
+    assert engine.asked == []

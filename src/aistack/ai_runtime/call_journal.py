@@ -38,6 +38,10 @@ PORTAL_CHAT = "portal.chat"
 VIGIL_REASON = "vigil.reason"
 AI_COMPARE = "ai.compare"
 BOOT_CHECKS = "boot_checks"
+# The simplified console's "Demander à l'IA" button (CN4, ADR-0033): a click
+# over one of the four gauges' worst finding, policy-routed like `portal.chat`
+# rather than pinned to the local engine like `security.page`.
+SIMPLE_CONSOLE = "simple_console"
 
 
 @dataclass(frozen=True)

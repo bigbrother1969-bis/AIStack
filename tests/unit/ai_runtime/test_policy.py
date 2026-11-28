@@ -28,9 +28,13 @@ def test_the_shipped_policy_keeps_every_use_inside():
 
     assert shipped.callers
     # Every use is inside but the page for everyone, whose questions are screened for personal data one by
-    # one (ADR-0029 § 12): any found keeps that question on the machines.
-    assert {name for name, declared in shipped.callers.items() if declared != policy.INTERNAL_ONLY} == {"portal.chat"}
+    # one (ADR-0029 § 12): any found keeps that question on the machines, and the simplified console's
+    # button (CN4), whose matter is always one of AIStack's own findings, never anything typed.
+    assert {name for name, declared in shipped.callers.items() if declared != policy.INTERNAL_ONLY} == {
+        "portal.chat", "simple_console",
+    }
     assert not shipped.allows_external("troubleshooting")
+    assert shipped.allows_external("simple_console")
 
 
 def test_a_caller_the_file_does_not_name_is_internal():

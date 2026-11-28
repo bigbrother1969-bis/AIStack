@@ -1,10 +1,10 @@
 """La console simplifiée pour l'utilisateur non-admin (ADR-0033).
 
 CN0 n'était qu'un squelette ; CN1 y a mis la maquette (variante C) avec
-des valeurs figées. Ce lot (CN2) branche les quatre jauges sur des
-signaux réels déjà calculés ailleurs dans AIStack — cet écran n'invente
-aucun nouveau calcul de santé, il les restitue sous une forme
-simplifiée, à chaque chargement de page :
+des valeurs figées. CN2 a branché les quatre jauges sur des signaux
+réels déjà calculés ailleurs dans AIStack — cet écran n'invente aucun
+nouveau calcul de santé, il les restitue sous une forme simplifiée, à
+chaque chargement de page :
 
 - Sécurité : les constats du Cybersecurity Manager
   (`aistack.web.pending.security_attention`, ADR-0028).
@@ -28,6 +28,30 @@ côté serveur seulement pour un profil `admin` (jamais seulement côté
 affichage — ce que l'écran envoie ne change pas selon ce qu'un
 visiteur pourrait cacher ou révéler côté client), en s'appuyant sur
 `aistack.web.authentication.current_profile`, déjà livré par GP1.
+
+CN4 branche le bouton « Demander à l'IA » sur une vraie capacité, pour
+les trois domaines qui n'ont pas déjà un écran dédié à la décision
+(sécurité, sauvegardes, espace disque) — jamais une exécution directe,
+toujours une proposition affichée (ADR-0033, décisions du 2026-11-28
+par AskUserQuestion) :
+
+- Le pire constat de chaque domaine devient un `RuntimeFinding`, puis
+  les trois opérations de l'AI Runtime (`reason`/`explain`/`recommend`,
+  `aistack.troubleshooting.guide.run_diagnosis`) tournent en tâche de
+  fond, routées par `ai_policy.yml` (caller `simple_console`,
+  `external_allowed` — l'AI-Engine Manager choisit, contrairement à la
+  page Sécurité qui reste verrouillée à l'interne) et enregistrées
+  dans `ai-reasoning/` comme pour `/security`/`/troubleshooting`.
+- Pour « Mises à jour », le bouton devient un lien vers `/dock/` :
+  ses propositions sont déjà réellement gouvernées là (ADR-0019), un
+  second appel IA n'y ajouterait rien.
+- Aucun nouvel objet à statuts (proposé/validé/rejeté) : rien n'exécute
+  automatiquement une suggestion de sécurité, de sauvegarde ou
+  d'espace disque — lire la suggestion, puis agir à la main (ou
+  demander à un proche), *est* la validation. Un geste réservé au
+  profil `user` : cet écran reste `SIGNED_IN_ONLY`, jamais
+  `ADMIN_ACTION` — l'axe directif veut justement qu'un utilisateur
+  lambda s'en sorte seul (`CADRAGE-2026-11-26-axe-directif-remplacer-l-admin.md`).
 """
 
 from __future__ import annotations
@@ -35,17 +59,29 @@ from __future__ import annotations
 import math
 import socket
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
+from aistack.ai_runtime.reasoning_history import record_ai_reasoning
+from aistack.boot_checks.controls import ANOMALIES
 from aistack.boot_checks.screen import LEVELS as BOOT_CHECK_LEVELS, read_indicator
+from aistack.boot_checks.state import read_verdict
+from aistack.contracts.runtime_finding import MatchedLine, RuntimeFinding
+from aistack.contracts.runtime_observation import LogEntry
 from aistack.dock.proposals import FAILED, PROPOSED, RUNNING, VALIDATED, all_proposals
+from aistack.health.domains import storage_domain
+from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
+from aistack.i18n.web import page_language
+from aistack.security import screen as security_screen, series as security_series, window as security_window
 from aistack.security.findings import FIX, URGENT
 from aistack.tasks.boot_check import cockpit_readings
-from aistack.web.authentication import ADMIN, SIGNED_IN_ONLY, current_profile
+from aistack.troubleshooting.guide import OPERATIONS, describe_unreachable, run_diagnosis
+from aistack.vigil.notify import read_state
+from aistack.web.authentication import ADMIN, SIGNED_IN_ONLY, USER_ACTION, current_profile, current_session
 from aistack.web.exposure import PUBLIC
 from aistack.web.pending import security_attention
 from aistack.web.templating import templates
@@ -56,6 +92,15 @@ PREFIX = "/simple"
 # bare console: this screen shows the same infrastructure status
 # (security, backups, disk, updates), so it needs a session too.
 router = APIRouter(dependencies=[PUBLIC, SIGNED_IN_ONLY])
+
+# The domains whose button asks the AI Runtime (CN4); "updates" is not
+# one of them — it links to the dock instead (see module docstring).
+SECURITY, BACKUPS, STORAGE, UPDATES = "security", "backups", "storage", "updates"
+AI_DOMAINS = (SECURITY, BACKUPS, STORAGE)
+# The boot check that says a start fell in the backup window and the
+# backup domain (OPS-0006) found something: the one control of
+# `read_verdict(...).results` this screen's "Sauvegardes" gauge means.
+_BACKUP_CONTROL = "backup_after_restart"
 
 _RADIUS = 54
 _CIRCUMFERENCE = 2 * math.pi * _RADIUS
@@ -70,6 +115,7 @@ _PENDING_PROPOSAL = (PROPOSED, VALIDATED, RUNNING)
 
 @dataclass(frozen=True)
 class _Gauge:
+    domain: str
     label: str
     value: int
     status_text: str
@@ -82,34 +128,34 @@ class _Gauge:
 def _security_gauge(generated_dir: Path) -> _Gauge:
     found = security_attention(generated_dir)
     if found.level is None:
-        return _Gauge("Sécurité", 100, "Protégée")
+        return _Gauge(SECURITY, "Sécurité", 100, "Protégée")
     text = f"{found.count} constat(s) à traiter"
     if found.level == URGENT:
-        return _Gauge("Sécurité", 15, text, has_issue=True)
+        return _Gauge(SECURITY, "Sécurité", 15, text, has_issue=True)
     if found.level == FIX:
-        return _Gauge("Sécurité", 45, text, has_issue=True)
-    return _Gauge("Sécurité", 70, text, has_issue=True)  # watch
+        return _Gauge(SECURITY, "Sécurité", 45, text, has_issue=True)
+    return _Gauge(SECURITY, "Sécurité", 70, text, has_issue=True)  # watch
 
 
 def _backup_gauge(generated_dir: Path) -> _Gauge:
     shown = read_indicator(generated_dir)
     level = BOOT_CHECK_LEVELS.get(shown.status, "not-instrumented")
     if level == "not-instrumented":
-        return _Gauge("Sauvegardes", 0, "Non mesuré", not_measured=True)
+        return _Gauge(BACKUPS, "Sauvegardes", 0, "Non mesuré", not_measured=True)
     if level == "clean":
-        return _Gauge("Sauvegardes", 100, "À jour")
+        return _Gauge(BACKUPS, "Sauvegardes", 100, "À jour")
     if level == "alert":
-        return _Gauge("Sauvegardes", 20, f"{shown.anomalies} anomalie(s) à corriger", has_issue=True)
-    return _Gauge("Sauvegardes", 55, f"{shown.anomalies} anomalie(s) à surveiller", has_issue=True)  # watch
+        return _Gauge(BACKUPS, "Sauvegardes", 20, f"{shown.anomalies} anomalie(s) à corriger", has_issue=True)
+    return _Gauge(BACKUPS, "Sauvegardes", 55, f"{shown.anomalies} anomalie(s) à surveiller", has_issue=True)  # watch
 
 
 def _storage_gauge(hostname: str) -> _Gauge:
     storage = cockpit_readings(hostname)[0]  # (stockage, sauvegardes) : seul le premier concerne ce lot
     if not storage.instrumented:
-        return _Gauge("Espace disque", 0, "Non mesuré", not_measured=True)
+        return _Gauge(STORAGE, "Espace disque", 0, "Non mesuré", not_measured=True)
     if storage.findings == 0:
-        return _Gauge("Espace disque", 100, "Suffisant")
-    return _Gauge("Espace disque", 50, f"{storage.findings} volume(s) à surveiller", has_issue=True)
+        return _Gauge(STORAGE, "Espace disque", 100, "Suffisant")
+    return _Gauge(STORAGE, "Espace disque", 50, f"{storage.findings} volume(s) à surveiller", has_issue=True)
 
 
 def _updates_gauge(generated_dir: Path) -> _Gauge:
@@ -119,10 +165,10 @@ def _updates_gauge(generated_dir: Path) -> _Gauge:
 
     statuses = latest_by_service.values()
     if any(status == FAILED for status in statuses):
-        return _Gauge("Mises à jour", 30, "Une mise à jour a échoué", has_issue=True)
+        return _Gauge(UPDATES, "Mises à jour", 30, "Une mise à jour a échoué", has_issue=True)
     if any(status in _PENDING_PROPOSAL for status in statuses):
-        return _Gauge("Mises à jour", 60, "Une mise à jour attend une décision", has_issue=True)
-    return _Gauge("Mises à jour", 100, "À jour")
+        return _Gauge(UPDATES, "Mises à jour", 60, "Une mise à jour attend une décision", has_issue=True)
+    return _Gauge(UPDATES, "Mises à jour", 100, "À jour")
 
 
 def _gauges(request: Request) -> tuple[_Gauge, ...]:
@@ -142,10 +188,97 @@ def _ring(value: int) -> str:
     return f"{filled:.2f} {remaining:.2f}"
 
 
-def _item(gauge: _Gauge) -> dict[str, Any]:
+def _security_finding(request: Request) -> RuntimeFinding | None:
+    """The worst security finding to watch or worse, worst first (same ranking as `/security`)."""
+
+    generated_dir: Path = request.app.state.generated_dir
+    report = security_series.read_report(generated_dir)
+    in_window = security_window.current(generated_dir, datetime.now(timezone.utc)) is not None
+    watch_since = dict(read_state(generated_dir).watch_since)
+    found = security_screen.rows(report, in_window, watch_since)
+
+    if not found:
+        return None
+
+    language = page_language(
+        request.query_params.get(LANGUAGE_PARAMETER),
+        request.cookies.get(LANGUAGE_COOKIE),
+        request.app.state.languages,
+    )
+    return security_screen.runtime_finding(found[0], language.t)
+
+
+def _backup_finding(request: Request) -> RuntimeFinding | None:
+    """The backup-after-restart control, as a finding, when it is to watch or worse."""
+
+    verdict = read_verdict(request.app.state.generated_dir)
+    if verdict is None:
+        return None
+
+    result = next((item for item in verdict.results if item.control == _BACKUP_CONTROL), None)
+    if result is None or result.status not in ANOMALIES:
+        return None
+
+    lines = [result.summary, *result.details[:8]]
+    return RuntimeFinding(
+        subject=f"boot_checks:{result.control}",
+        signature="ADR-0032/boot_checks",
+        interpretation=result.summary,
+        remediation="vérifie l'état de la sauvegarde de cet hôte",
+        confidence=result.status,
+        grounding="boot checks",
+        evidence=tuple(MatchedLine(LogEntry(offset=index, text=line)) for index, line in enumerate(lines) if line),
+    )
+
+
+def _storage_finding(hostname: str) -> RuntimeFinding | None:
+    """The worst storage finding (OPS-0005), read directly — `cockpit_readings` keeps only a count."""
+
+    domain = storage_domain(hostname)
+    if not domain.instrumented or not domain.findings:
+        return None
+    return domain.findings[0]
+
+
+def _finding_for(domain: str, request: Request) -> RuntimeFinding | None:
+    if domain == SECURITY:
+        return _security_finding(request)
+    if domain == BACKUPS:
+        return _backup_finding(request)
+    if domain == STORAGE:
+        return _storage_finding(socket.gethostname())
+    return None
+
+
+def _sessions(request: Request) -> dict[str, dict[str, Any]]:
+    sessions: dict[str, dict[str, Any]] = request.app.state.simple_console_sessions
+    return sessions
+
+
+def _session_key(person: str, domain: str) -> str:
+    return f"{person}:{domain}"
+
+
+def _item(gauge: _Gauge, request: Request, t: Any) -> dict[str, Any]:
     perfect = gauge.value == 100 and not gauge.not_measured
     ring_color = _GREY if gauge.not_measured else (_AMBER if gauge.has_issue else _GREEN)
+    person = current_session(request)
+    key = _session_key(person.subject if person else "", gauge.domain)
+    session = _sessions(request).get(key) if gauge.domain in AI_DOMAINS else None
+    answers = session["answers"] if session else {}
+    opinions = []
+    for operation in OPERATIONS:
+        answer = answers.get(operation)
+        if answer is None:
+            continue
+        unreachable = ""
+        if not answer.reachable:
+            message_key, parameters = describe_unreachable(answer.unreachable_reason)
+            unreachable = t(message_key, **parameters)
+        opinions.append({"operation": operation, "answer": answer, "unreachable": unreachable})
+
     return {
+        "domain": gauge.domain,
         "label": gauge.label,
         "dasharray": _ring(gauge.value),
         "ring_color": ring_color,
@@ -155,12 +288,21 @@ def _item(gauge: _Gauge) -> dict[str, Any]:
         "status_color": _AMBER_TEXT if gauge.has_issue else _GREY,
         "status_text": gauge.status_text,
         "show_button": gauge.has_issue,
+        "is_update": gauge.domain == UPDATES,
+        "asked": bool(session and session.get("asked")),
+        "pending": bool(session and session.get("asked")) and len(answers) < len(OPERATIONS),
+        "opinions": opinions,
     }
 
 
 def _index(request: Request) -> HTMLResponse:
     gauges = _gauges(request)
-    items = [_item(gauge) for gauge in gauges]
+    language = page_language(
+        request.query_params.get(LANGUAGE_PARAMETER),
+        request.cookies.get(LANGUAGE_COOKIE),
+        request.app.state.languages,
+    )
+    items = [_item(gauge, request, language.t) for gauge in gauges]
     headline = (
         "Un point mérite votre attention — l'IA peut s'en charger."
         if any(gauge.has_issue for gauge in gauges)
@@ -169,8 +311,53 @@ def _index(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request=request,
         name="simple_console/index.html",
-        context={"items": items, "headline": headline, "is_admin": current_profile(request) == ADMIN},
+        context={
+            "items": items,
+            "headline": headline,
+            "is_admin": current_profile(request) == ADMIN,
+            "pending_any": any(item["pending"] for item in items),
+            "opinion_labels": {"reason": "Pourquoi", "explain": "En clair", "recommend": "Ce que tu pourrais faire"},
+        },
     )
+
+
+@router.post("/ask/{domain}", include_in_schema=False, dependencies=[USER_ACTION])
+def ask(request: Request, domain: str) -> RedirectResponse:
+    """Ask the AI Runtime about the worst finding of one domain, in the background, once per session."""
+
+    target = RedirectResponse(PREFIX + "/", status_code=303)
+
+    if domain not in AI_DOMAINS:
+        return target
+
+    person = current_session(request)
+    subject = person.subject if person is not None else ""
+    key = _session_key(subject, domain)
+    sessions = _sessions(request)
+    session = sessions.get(key)
+    if session is not None and session.get("asked"):
+        return target
+
+    finding = _finding_for(domain, request)
+    if finding is None:
+        return target
+
+    session = {"answers": {}, "asked": True}
+    sessions[key] = session
+    history = request.app.state.generated_dir / "ai-reasoning"
+    ask_ai = request.app.state.ask_simple_console
+
+    def run() -> None:
+        run_diagnosis(
+            finding,
+            "fr",
+            session["answers"],
+            ask_ai,
+            lambda found, done: record_ai_reasoning(found, done, history),
+        )
+
+    request.app.state.run_in_background(run)
+    return target
 
 
 # Both forms declared explicitly: `app.router.redirect_slashes` is off

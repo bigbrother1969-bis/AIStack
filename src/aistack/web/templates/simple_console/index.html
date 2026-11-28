@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  {% if pending_any %}<meta http-equiv="refresh" content="15">{% endif %}
   <title>AIStack — Console simplifiée</title>
   <style>
     body {
@@ -79,6 +80,21 @@
       gap: 8px;
     }
     .advanced .note { font-size: 12px; color: #9CA3AF; }
+    .ai-panel { width: 100%; text-align: left; font-size: 14px; }
+    .ai-pending { color: #9CA3AF; font-style: italic; }
+    .ai-opinion h4 { font-size: 13px; margin: 10px 0 2px; color: #374151; }
+    .ai-opinion p { margin: 0; color: #1F2937; white-space: pre-wrap; }
+    .ai-unreachable { color: #B45309; font-size: 13px; }
+    .ai-link {
+      border: 1px solid #D1D5DB;
+      background: #FFFFFF;
+      color: #374151;
+      border-radius: 14px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+    }
   </style>
 </head>
 <body>
@@ -102,15 +118,33 @@
       </svg>
       <div class="label">{{ item.label }}</div>
       <div class="status" style="color:{{ item.status_color }}">{{ item.status_text }}</div>
-      {% if item.show_button %}
-      <button class="fixbtn" disabled>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2"
-             stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>
-          <circle cx="12" cy="12" r="4"/>
-        </svg>
-        Demander à l'IA de régler ça
-      </button>
+      {% if item.show_button and item.is_update %}
+      <a class="ai-link" href="/dock/">Voir les mises à jour à valider</a>
+      {% elif item.show_button and not item.asked %}
+      <form method="post" action="/simple/ask/{{ item.domain }}"><!--aistack:csrf-->
+        <button class="fixbtn" type="submit">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>
+            <circle cx="12" cy="12" r="4"/>
+          </svg>
+          Demander à l'IA de régler ça
+        </button>
+      </form>
+      {% elif item.show_button and item.asked %}
+      <div class="ai-panel">
+        {% if item.pending %}<p class="ai-pending">L'IA réfléchit encore, ça peut prendre quelques minutes…</p>{% endif %}
+        {% for opinion in item.opinions %}
+        <div class="ai-opinion">
+          <h4>{{ opinion_labels[opinion.operation] }}</h4>
+          {% if opinion.answer.reachable %}
+          <p>{{ opinion.answer.response }}</p>
+          {% else %}
+          <p class="ai-unreachable">{{ opinion.unreachable }}</p>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
       {% endif %}
     </div>
     {% endfor %}

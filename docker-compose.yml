@@ -179,7 +179,25 @@ services:
 # act; this is where it is recorded.
 # ---------------------------------------------------------------
 #
-# **2.3.1 — published 2026-11-27, current; also `latest`.**
+# **2.4.0 — published 2026-11-28, current; also `latest`.**
+#
+#   bigbrother1969/aistack-core:2.4.0
+#   @sha256:0d76037cd3d59ce089307313a99dc8460fbcae33421f875f457c28d1dd0dff90
+#
+# Built from 6f7102a (tag v2.4.0) on the reference host, behind the
+# terms OPS-0002 § *Publishing an image* requires: a clean tree, `main`,
+# HEAD equal to origin/main, and 4589 tests passing. Before the build, the
+# previous version (2.3.1) was pulled again and matched its recorded digest;
+# the older ones were not pulled again this time. Pushed under its
+# version and as `latest` — both name the same digest; its `revision` label
+# is 6f7102ad1dbcbc998e3afaeae80596f0a2b02871. The digest is that of the manifest list the registry holds.
+# 2.4.0 adds profiles (admin/user roles on existing sign-in accounts,
+# ADR-0034), Linux services discovered outside Docker and compared against
+# a declared inventory (ADR-0035), and a simplified console whose "Ask the
+# AI" button answers for real (ADR-0033):
+# `docs/04-handbook/RELEASE-NOTES.md`'s 2.4.0 entry gives the full account.
+#
+# **2.3.1 — published 2026-11-27, previous.**
 #
 #   bigbrother1969/aistack-core:2.3.1
 #   @sha256:feb3d33063b849b83c246595be47b8485e751ce24d592b0dcebf71c34dc82ba1

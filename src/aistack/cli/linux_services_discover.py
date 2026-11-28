@@ -30,6 +30,7 @@ def main() -> None:
 
     print(f"Linux services observation written to {data['output_path']}")
     print(f"Linux services catalog written to {data['catalog_output_path']} ({data['catalog_items']} item(s))")
+    print(f"Internal anomalies found: {data['anomalies']} (LS3a — see CADRAGE-2026-11-28-ls3-*)")
 
 
 if __name__ == "__main__":

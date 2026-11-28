@@ -217,6 +217,47 @@ def test_a_run_with_real_discovered_hosts_writes_them_through(
 
 
 # --------------------------------------------------------------------
+# LS3a: internal-consistency anomalies, counted (no gap qualification
+# pipeline yet, see CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md)
+# --------------------------------------------------------------------
+
+
+def test_the_default_fixture_has_no_host_and_no_anomaly(stubbed_provider, workspace, capsys):
+    linux_services_discover.main()
+
+    assert "Internal anomalies found: 0" in capsys.readouterr().out
+
+
+def test_a_failed_unit_is_counted_and_printed(stubbed_provider, workspace, capsys):
+    FakeLinuxServicesDiscoveryProvider.next_observation = {
+        "provider": {"id": "aistack.provider.linux_services", "name": "Linux Services Discovery Provider"},
+        "collected_at": OBSERVED_AT,
+        "linux_services": {
+            "cidr": "192.168.1.0/24",
+            "hosts": [
+                {
+                    "host": "192.168.1.40",
+                    "ssh_username": "pi",
+                    "services": [
+                        {
+                            "service": "mariadb",
+                            "unit_state": "failed",
+                            "listening_ports": [],
+                            "config_path": None,
+                            "observed_at": OBSERVED_AT,
+                        }
+                    ],
+                }
+            ],
+        },
+    }
+
+    linux_services_discover.main()
+
+    assert "Internal anomalies found: 1" in capsys.readouterr().out
+
+
+# --------------------------------------------------------------------
 # The Runtime executes the chain (ADR-0027 § 10)
 # --------------------------------------------------------------------
 

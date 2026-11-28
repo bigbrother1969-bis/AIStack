@@ -13,6 +13,7 @@ from aistack.generators.linux_services import (
 from aistack.kernel.execution import Observation, ObservationContext, Request
 from aistack.network_discovery.yaml import load_network_discovery_yaml
 from aistack.providers.linux_services import LinuxServicesDiscoveryProvider
+from aistack.runtime.linux_services_gap import find_linux_services_anomalies
 
 DEFAULT_GENERATED_DIR = "reports/generated"
 
@@ -54,12 +55,19 @@ class LinuxServicesDiscoverTask:
     (2026-11-28): unlike Docker's local provider, no existing Runtime
     Catalog covers a network-scanned host to extend into, and
     `network_docker.discover` (this task's own precedent) has no
-    Runtime Catalog step either. No display, no gap qualification
-    (`LS3`, out of scope here).
+    Runtime Catalog step either.
+
+    LS3a (`CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md`): the
+    catalog is also checked for internal anomalies
+    (`find_linux_services_anomalies`) — a count only, not yet the full
+    governed `RuntimeFinding`/health-cockpit pipeline Docker's own
+    `inventory_gap` domain uses (deferred to LS3b, its own lot once
+    measured against that precedent's real size). No declared inventory
+    comparison either (LS3d): none exists yet for these services.
 
     Returns an Observation of plain values: where the observation and
-    the catalog were written, and how many hosts and services were
-    found.
+    the catalog were written, and how many hosts, services and
+    anomalies were found.
     """
 
     task_id = "linux_services.discover"
@@ -93,6 +101,8 @@ class LinuxServicesDiscoverTask:
             output_path=generated_dir / "linux-services-catalog.json",
         )
 
+        anomalies = find_linux_services_anomalies(catalog)
+
         return Observation(
             context=ObservationContext(
                 request_id=request.request_id,
@@ -105,5 +115,6 @@ class LinuxServicesDiscoverTask:
                 "catalog_output_path": str(catalog_output_path),
                 "hosts": len(observation.get("linux_services", {}).get("hosts", [])),
                 "catalog_items": len(catalog.items),
+                "anomalies": len(anomalies),
             },
         )

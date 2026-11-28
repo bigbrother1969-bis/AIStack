@@ -19,7 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import use_source
-from tests.unit.web_signed_in import signed_in
+from tests.unit.web_signed_in import as_user, signed_in
 
 from aistack.dock.proposals import FAILED, Proposal, proposals_dir, save
 from aistack.i18n import Language, Languages
@@ -64,12 +64,26 @@ def test_signed_in_the_screen_answers_on_both_listeners(generated: Path, port: i
 
 
 def test_the_four_gauges_and_the_advanced_link_are_there(generated: Path):
+    """Signé admin (le défaut de `signed_in`) : le lien Mode avancé est là."""
+
     body = signed_in(client(generated)).get("/simple").text
 
     for label in ("Sécurité", "Sauvegardes", "Espace disque", "Mises à jour"):
         assert label in body
     assert 'href="/console.html"' in body
     assert "Mode avancé (console complète)" in body
+
+
+def test_a_user_profile_never_sees_the_advanced_mode_link(generated: Path):
+    """CN3 : la visibilité du bouton est gardée côté serveur par le
+    profil de session, jamais seulement côté affichage — un profil
+    `user` ne reçoit même pas le lien dans le HTML."""
+
+    body = as_user(client(generated)).get("/simple").text
+
+    assert 'href="/console.html"' not in body
+    assert "Mode avancé" not in body
+    assert "Réservé aux administrateurs" not in body
 
 
 def test_with_nothing_measured_the_screen_stays_neutral(generated: Path):

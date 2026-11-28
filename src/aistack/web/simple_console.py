@@ -23,7 +23,11 @@ simplifiée, à chaque chargement de page :
   le découpage disait à tort « Cockpit santé », qui ne porte aucun
   domaine « mises à jour ».
 
-CN3 (mode avancé gardé par le profil) reste à faire.
+CN3 garde le lien « Mode avancé » par le profil de session : affiché
+côté serveur seulement pour un profil `admin` (jamais seulement côté
+affichage — ce que l'écran envoie ne change pas selon ce qu'un
+visiteur pourrait cacher ou révéler côté client), en s'appuyant sur
+`aistack.web.authentication.current_profile`, déjà livré par GP1.
 """
 
 from __future__ import annotations
@@ -41,7 +45,7 @@ from aistack.boot_checks.screen import LEVELS as BOOT_CHECK_LEVELS, read_indicat
 from aistack.dock.proposals import FAILED, PROPOSED, RUNNING, VALIDATED, all_proposals
 from aistack.security.findings import FIX, URGENT
 from aistack.tasks.boot_check import cockpit_readings
-from aistack.web.authentication import SIGNED_IN_ONLY
+from aistack.web.authentication import ADMIN, SIGNED_IN_ONLY, current_profile
 from aistack.web.exposure import PUBLIC
 from aistack.web.pending import security_attention
 from aistack.web.templating import templates
@@ -165,7 +169,7 @@ def _index(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request=request,
         name="simple_console/index.html",
-        context={"items": items, "headline": headline},
+        context={"items": items, "headline": headline, "is_admin": current_profile(request) == ADMIN},
     )
 
 

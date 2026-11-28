@@ -120,6 +120,7 @@
     Besoin d'aide pour autre chose ? Appuyez sur le bouton d'assistance en bas de l'écran.
   </div>
 
+  {% if is_admin %}
   <div class="advanced">
     <a href="/console.html">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="2"
@@ -130,6 +131,7 @@
     </a>
     <div class="note">Réservé aux administrateurs</div>
   </div>
+  {% endif %}
 
 </div>
 </body>

@@ -179,7 +179,25 @@ services:
 # act; this is where it is recorded.
 # ---------------------------------------------------------------
 #
-# **2.4.0 — published 2026-11-28, current; also `latest`.**
+# **2.4.1 — published 2026-11-28, current; also `latest`.**
+#
+#   bigbrother1969/aistack-core:2.4.1
+#   @sha256:89d8b7cdd75b1c40f1fe65bfd0e91d526a930612655c15b2b408f2802538e08b
+#
+# Built from a14fe6a (tag v2.4.1) on the reference host, behind the
+# terms OPS-0002 § *Publishing an image* requires: a clean tree, `main`,
+# HEAD equal to origin/main, and 4590 tests passing. Before the build, the
+# previous version (2.4.0) was pulled again and matched its recorded digest;
+# the older ones were not pulled again this time. Pushed under its
+# version and as `latest` — both name the same digest; its `revision` label
+# is a14fe6a4258aad4965f703c74a5b28300d554168. The digest is that of the manifest list the registry holds.
+# 2.4.1 is a patch release: the simplified console's "Ask the AI" button, under
+# Sauvegardes, now answers for the worst anomaly among all the start-up checks —
+# the same ones the gauge above it reads — instead of only when one specific
+# hardcoded control was itself in anomaly:
+# `docs/04-handbook/RELEASE-NOTES.md`'s 2.4.1 entry gives the full account.
+#
+# **2.4.0 — published 2026-11-28, previous.**
 #
 #   bigbrother1969/aistack-core:2.4.0
 #   @sha256:0d76037cd3d59ce089307313a99dc8460fbcae33421f875f457c28d1dd0dff90

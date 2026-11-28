@@ -65,6 +65,10 @@ from aistack.web.templating import templates
 SESSION_COOKIE = "aistack_session"
 CSRF_COOKIE = "aistack_csrf"
 DEFAULT_NEXT = "/console.html"
+# Mirrors `aistack.web.simple_console.PREFIX`, not imported from there:
+# that module imports `SIGNED_IN_ONLY` from this one, so importing it
+# back here would be circular.
+SIMPLE_CONSOLE_PATH = "/simple"
 LOCAL_SUBJECT = "local-admin"
 
 ADMIN = "admin"
@@ -187,6 +191,27 @@ def resolved_profile(session: Session | None, admin_group: str, profiles: Profil
 def current_profile(request: Request) -> str | None:
     authentication = _auth(request)
     return resolved_profile(current_session(request), authentication.definition.admin_group, authentication.profiles)
+
+
+def _landing(authentication: Authentication, identifier: str, requested_next: str) -> str:
+    """Where a freshly opened OIDC session lands (ADR-0034 § routage,
+    GP3): the generic default (`DEFAULT_NEXT`) becomes the simple
+    console for a `user` profile, console complète unchanged for
+    `admin`. A specific page the person was trying to reach before
+    signing in (`requested_next != DEFAULT_NEXT`, e.g. coming back from
+    `SignInRequired`) is always honored as is, regardless of profile —
+    this is only the *default* landing, not an access restriction on
+    any other page. A revoked profile (`None`) lands on the simple
+    console too: the safer default, and no new restriction either, since
+    `require_signed_in` does not check revocation (a pre-existing gap,
+    unrelated to this lot)."""
+
+    if requested_next != DEFAULT_NEXT:
+        return requested_next
+
+    session = authentication.sessions.get(identifier)
+    profile = resolved_profile(session, authentication.definition.admin_group, authentication.profiles)
+    return DEFAULT_NEXT if profile == ADMIN else SIMPLE_CONSOLE_PATH
 
 
 def assign_account(authentication: Authentication, identifier: str, profile: str, by: str) -> None:
@@ -395,7 +420,7 @@ def callback(request: Request) -> Response:
         listener=pending.listener,
     )
     authentication.sessions.record(SIGNED_IN, name=identity.name, method=OIDC, listener=pending.listener)
-    return _signed_in(request, RedirectResponse(pending.next, status_code=303), identifier)
+    return _signed_in(request, RedirectResponse(_landing(authentication, identifier, pending.next), status_code=303), identifier)
 
 
 @router.post("/logout", include_in_schema=False)

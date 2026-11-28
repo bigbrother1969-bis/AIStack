@@ -99,6 +99,55 @@ def test_the_redirect_after_sign_in_stays_on_this_site(tmp_path: Path):
         assert sign_in(web, provider, target) == "/console.html"
 
 
+def test_an_admin_profile_still_lands_on_the_full_console_by_default(tmp_path: Path):
+    """GP3 (ADR-0034 § routage) : comportement inchangé pour un admin."""
+
+    provider = FakeProvider()  # claims_for: groups=["aistack_admins"]
+    web = client(build(tmp_path, provider))
+
+    assert sign_in(web, provider) == "/console.html"
+
+
+def test_a_user_profile_lands_on_the_simple_console_by_default(tmp_path: Path):
+    """GP3 : un profil `user` (pas dans aistack_admins) atterrit sur la
+    console simplifiée par défaut, sans toucher au mécanisme de profil
+    lui-même (GP1, déjà livré)."""
+
+    provider = FakeProvider(token_claims={"groups": []})
+    web = client(build(tmp_path, provider))
+
+    assert sign_in(web, provider) == "/simple"
+
+
+def test_a_specific_requested_page_wins_over_the_profile_default(tmp_path: Path):
+    """Le routage par défaut de GP3 ne s'applique qu'à l'atterrissage
+    générique : une page précise demandée avant la connexion (ici via
+    un `next` explicite, comme produit par `SignInRequired`) est
+    toujours honorée telle quelle, même pour un profil `user`."""
+
+    provider = FakeProvider(token_claims={"groups": []})
+    web = client(build(tmp_path, provider))
+
+    assert sign_in(web, provider, "/health.html") == "/health.html"
+
+
+def test_a_revoked_profile_still_lands_on_the_simple_console(tmp_path: Path):
+    """Un compte révoqué (ADR-0034) qui parvient quand même à ouvrir une
+    session atterrit sur la console simplifiée, le choix le plus sûr —
+    ce n'est pas une nouvelle restriction d'accès, seulement l'écran
+    d'atterrissage par défaut."""
+
+    from aistack.authentication.profiles import ProfileStore
+
+    provider = FakeProvider()  # groups=["aistack_admins"] : serait admin sans la révocation
+    app = build(tmp_path, provider)
+    app.state.authentication.profiles = ProfileStore(tmp_path / "web" / "profiles.sqlite3")
+    app.state.authentication.profiles.revoke("fabrice@example.org", by="an-admin")
+    web = client(app)
+
+    assert sign_in(web, provider) == "/simple"
+
+
 def test_a_callback_for_an_unknown_or_replayed_attempt_is_refused(tmp_path: Path):
     provider = FakeProvider()
     web = client(build(tmp_path, provider))

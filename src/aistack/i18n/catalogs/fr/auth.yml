@@ -219,3 +219,26 @@ profiles:
     assign: "Enregistrer cette assignation"
     change: "Changer le profil de {item}"
     revoke: "Révoquer l'accès AIStack de {item} — ferme aussi sa session en cours"
+# Settings: fallback administrator's password, and a link to Pocket ID's own admin screen.
+local_admin_settings:
+  heading: "Administrateur de secours"
+  intro: "Le compte local de secours (réseau local uniquement) a un seul mot de passe, pas une liste d'utilisateurs : pour gérer les comptes Pocket ID eux-mêmes, utilise le lien ci-dessous."
+  state:
+    set: "Un mot de passe de secours est défini."
+    unset: "Aucun mot de passe de secours n'est défini : la connexion de secours est impossible tant que ce n'est pas fait."
+  placeholder:
+    password: "Nouveau mot de passe"
+    again: "Confirme le mot de passe"
+  save: "Enregistrer"
+  pocket_id_heading: "Comptes Pocket ID"
+  pocket_id_intro: "Créer un compte, le désactiver ou changer son mot de passe se fait dans Pocket ID, pas depuis AIStack."
+  pocket_id_link: "Ouvrir l'administration Pocket ID"
+  notice:
+    saved: "Mot de passe de secours changé."
+    short: "Trop court : au moins 12 caractères."
+    differs: "Les deux mots de passe ne correspondent pas."
+  tooltip:
+    password: "Le nouveau mot de passe de l'administrateur de secours, au moins 12 caractères"
+    again: "Le même mot de passe, pour confirmer"
+    save: "Enregistrer ce nouveau mot de passe de secours"
+    pocket_id: "Ouvre l'écran d'administration des comptes dans Pocket ID, dans un nouvel onglet"

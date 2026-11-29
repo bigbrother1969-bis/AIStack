@@ -24,7 +24,7 @@ import os
 import secrets
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -233,6 +233,22 @@ def revoke_account(authentication: Authentication, identifier: str, by: str) -> 
     for live in authentication.sessions.live():
         if live.email.strip().lower() == key:
             authentication.sessions.close_public(live.public_id)
+
+
+def set_local_admin_hash(authentication: Authentication, new_hash: str) -> None:
+    """Change the fallback administrator's password hash, effective on
+    this process at once (CADRAGE 2026-11-29, gestion-utilisateurs).
+
+    Verification reads `authentication.credentials.local_admin_hash`, a
+    frozen snapshot taken once at start (`credentials_from`): persisting
+    the new hash (the caller's job — `aistack.instance.setup_wizard.
+    keep_sign_in`, the same `secrets/sign_in.json` the installation
+    assistant writes) is not enough by itself. This replaces the
+    snapshot too, which is what makes the change take effect without a
+    restart — exactly as the installation assistant already does at
+    the very first boot."""
+
+    authentication.credentials = replace(authentication.credentials, local_admin_hash=new_hash)
 
 
 def _safe_next(target: str | None) -> str:
@@ -724,6 +740,7 @@ def settings_sections(request: Request) -> str:
 
         from aistack.web.api_keys import api_keys_section
         from aistack.web.declarations import declarations_section, hand_edits_section
+        from aistack.web.local_admin_settings import local_admin_section
         from aistack.web.profiles import profiles_section
         from aistack.web.storage import storage_section
 
@@ -732,6 +749,7 @@ def settings_sections(request: Request) -> str:
         parts.append(declarations_section(request, t))
         parts.append(hand_edits_section(request, t))
         parts.append(profiles_section(request, t))
+        parts.append(local_admin_section(request, t))
 
     return "\n".join(parts)
 

@@ -219,3 +219,26 @@ profiles:
     assign: "Save this assignment"
     change: "Change {item}'s profile"
     revoke: "Revoke {item}'s AIStack access — also closes their current session"
+# Settings: fallback administrator's password, and a link to Pocket ID's own admin screen.
+local_admin_settings:
+  heading: "Fallback administrator"
+  intro: "The local fallback account (LAN only) has one password, not a list of users: to manage Pocket ID accounts themselves, use the link below."
+  state:
+    set: "A fallback password is set."
+    unset: "No fallback password is set: the fallback sign-in cannot work until one is."
+  placeholder:
+    password: "New password"
+    again: "Confirm the password"
+  save: "Save"
+  pocket_id_heading: "Pocket ID accounts"
+  pocket_id_intro: "Creating an account, disabling one, or changing its password happens in Pocket ID, not from AIStack."
+  pocket_id_link: "Open Pocket ID's administration"
+  notice:
+    saved: "Fallback password changed."
+    short: "Too short: at least 12 characters."
+    differs: "The two passwords don't match."
+  tooltip:
+    password: "The fallback administrator's new password, at least 12 characters"
+    again: "The same password, to confirm"
+    save: "Save this new fallback password"
+    pocket_id: "Opens Pocket ID's account administration screen, in a new tab"

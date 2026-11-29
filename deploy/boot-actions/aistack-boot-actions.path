@@ -1,0 +1,19 @@
+# AIStack — watches the requests folder for a new action to revalidate and
+# run (CADRAGE-2026-11-29-premiere-action-ia-redemarrer-unite-systemd.md).
+#
+# PathChanged= cannot expand an environment variable: set it in a drop-in,
+# to the same folder as aistack-boot-actions.service's REQUESTS —
+#
+#   mkdir -p /etc/systemd/system/aistack-boot-actions.path.d
+#   # path.conf there:
+#   #   [Path]
+#   #   PathChanged=/srv/aistack/AIStack/reports/generated/boot-actions
+
+[Unit]
+Description=AIStack boot actions, triggered by a new request file
+
+[Path]
+Unit=aistack-boot-actions.service
+
+[Install]
+WantedBy=multi-user.target

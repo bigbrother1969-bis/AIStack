@@ -329,3 +329,14 @@ ai:
     reason: "Pourquoi"
     explain: "En clair"
     recommend: "Ce que tu pourrais faire"
+actions:
+  apply: "Appliquer : redémarrer {unit}"
+  apply_tooltip: "Redémarre cette unité — l'hôte revérifie d'abord, lui-même, qu'elle est toujours en échec."
+  history_label: "Action exécutée"
+  summary: "Redémarrage de {unit} demandé par {by}"
+  last_result: "Dernier essai : {status}"
+  status:
+    ok: "réussi"
+    refused: "refusé"
+    error: "échoué"
+    timeout: "sans réponse sous 10 secondes"

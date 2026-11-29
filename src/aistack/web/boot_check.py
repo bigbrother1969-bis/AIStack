@@ -19,6 +19,17 @@ machines, like `boot_checks` already is). The route it posts to is the only
 thing `ADMIN_ACTION`-gated; everything else on the page stays readable to
 any signed-in profile.
 
+Level 2 of the autonomy axis (`CADRAGE-2026-11-26-axe-directif-remplacer-l-admin.md`,
+`CADRAGE-2026-11-29-premiere-action-ia-redemarrer-unite-systemd.md`): the
+`failed_units` control also gets an « Appliquer » button, one per unit it
+lists, admin only. It never reads what the AI answered — the code alone
+decides a unit is offered, because this page already lists it as failed —
+and posts to its own `ADMIN_ACTION` route (`apply`), which asks
+`aistack.boot_checks.actions` to restart it. The host's own root unit
+revalidates the unit again, fresh, before touching anything; this page only
+waits a few seconds for its answer and journals it next to the controls'
+own history (`aistack.boot_checks.action_history`).
+
 Otherwise reading only: the checks are run by the vigil and by the command,
 the declaration is edited with the others.
 """
@@ -34,6 +45,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from aistack.ai_runtime import call_journal
 from aistack.ai_runtime.operations import RELEVANT
 from aistack.ai_runtime.reasoning_history import pertinence_counts, record_ai_reasoning
+from aistack.boot_checks.action_history import ActionEvent, read_action_history, record_action
+from aistack.boot_checks.actions import request_restart_unit
 from aistack.boot_checks.load import load_boot_checks_yaml
 from aistack.boot_checks.phrases import say
 from aistack.boot_checks.quality import read_quality, unexplained
@@ -185,6 +198,45 @@ def _ai_row(t: Translator, request: Request, host: str, control: str) -> dict[st
     }
 
 
+# The one entry the actions catalogue has today (level 2 of the autonomy
+# axis): restarting a unit this page already lists as failed.
+RESTARTABLE_CONTROL = "failed_units"
+# An action's own outcome, drawn with the same badge classes as a control's
+# status (the template knows no others): "ok" is the only good outcome, a
+# "timeout" is a "warning" (no answer yet, not necessarily a failure),
+# everything else reads as "critical".
+ACTION_BADGE = {"ok": "ok", "timeout": "warning", "refused": "critical", "error": "critical"}
+
+
+def _action_key(host: str, unit: str) -> str:
+    return f"{host}:{unit}"
+
+
+def _restart_units(t: Translator, request: Request, host: str, result: object) -> list[dict[str, object]] | None:
+    """The catalogue's one action today, one row per unit this page already lists as
+    failed (`CADRAGE-2026-11-29-premiere-action-ia-redemarrer-unite-systemd.md`): a
+    button the code — never the AI — decided to offer, and the outcome of the last
+    time it was pressed in this process's lifetime, if any."""
+
+    if result.control != RESTARTABLE_CONTROL:  # type: ignore[attr-defined]
+        return None
+
+    actions: dict[str, object] = request.app.state.boot_check_actions
+    found = []
+
+    for name in result.details:  # type: ignore[attr-defined]
+        last = actions.get(_action_key(host, name))
+        found.append(
+            {
+                "unit": name,
+                "last_status_label": t(f"boot_check.actions.status.{last.status}") if last else "",  # type: ignore[attr-defined]
+                "last_detail": last.detail if last else "",  # type: ignore[attr-defined]
+            }
+        )
+
+    return found
+
+
 def _section(t: Translator, host: str | None, generated_dir: Path, now: datetime, request: Request, admin: bool) -> dict[str, object]:
     """One machine's part of the page: its verdict, its controls, its incidents."""
 
@@ -204,6 +256,7 @@ def _section(t: Translator, host: str | None, generated_dir: Path, now: datetime
             "basis": tuple(say(t, line) for line in _basis_of(verdict, result)),
             "since": _stamp(open_since(journal, result.control)) if result.status in ANOMALIES else "",
             "ai": _ai_row(t, request, host or "", result.control) if admin and result.status in ANOMALIES else None,
+            "restart": _restart_units(t, request, host or "", result) if admin and result.status in ANOMALIES else None,
         }
         for result in (verdict.results if verdict else ())
     ]
@@ -219,16 +272,35 @@ def _section(t: Translator, host: str | None, generated_dir: Path, now: datetime
         for item in (verdict.incidents if verdict else ())
     ]
 
-    history = [
+    state_rows = [
         {
-            "at": _stamp(event.at),
+            "at": event.at,
             "label": t(f"boot_check.control.{event.control}"),
             "status": event.status,
             "status_label": t(f"boot_check.status.{event.status}"),
             "summary": say(t, event.summary),
             "details": tuple(say(t, detail) for detail in event.details),
         }
-        for event in reversed(journal[-HISTORY_SHOWN:])
+        for event in journal
+    ]
+    action_rows = [
+        {
+            "at": event.at,
+            "label": t("boot_check.actions.history_label"),
+            "status": ACTION_BADGE.get(event.status, "unknown"),
+            "status_label": t(f"boot_check.actions.status.{event.status}"),
+            "summary": t("boot_check.actions.summary", unit=event.unit, by=event.requested_by)
+            + (f" — {event.detail}" if event.detail else ""),
+            "details": (),
+        }
+        for event in read_action_history(generated_dir, host)
+    ]
+    # Both journals are "at"-sorted strings (ISO 8601, UTC): a plain string
+    # sort interleaves them correctly without parsing either back into a
+    # datetime.
+    history = [
+        {**item, "at": _stamp(item["at"])}  # type: ignore[arg-type]
+        for item in sorted(state_rows + action_rows, key=lambda item: str(item["at"]), reverse=True)[:HISTORY_SHOWN]
     ]
 
     return {
@@ -353,6 +425,41 @@ def ask(request: Request, control: str, host: str = Form("")) -> RedirectRespons
         )
 
     request.app.state.run_in_background(run)
+    return target
+
+
+@router.post("/apply/{control}", include_in_schema=False, dependencies=[ADMIN_ACTION])
+def apply(request: Request, control: str, unit: str = Form(...), host: str = Form("")) -> RedirectResponse:
+    """Execute the one entry of the actions catalogue today (level 2 of the autonomy
+    axis, `CADRAGE-2026-11-29-premiere-action-ia-redemarrer-unite-systemd.md`): restart
+    a systemd unit this page already shows as failed. `control` must be
+    `failed_units` and `unit` one of the names this page is currently showing — the
+    code decides what may run, never the form; `aistack-boot-actions`, the host's own
+    root unit, revalidates the unit again, fresh, before touching anything."""
+
+    anchor = f"#{host}" if host else ""
+    target = RedirectResponse(f"{PREFIX}/{anchor}", status_code=303)
+
+    if control != RESTARTABLE_CONTROL:
+        return target
+
+    generated_dir = request.app.state.generated_dir
+    verdict = read_verdict(generated_dir, host or None)
+    if verdict is None:
+        return target
+
+    result = next((item for item in verdict.results if item.control == control and item.status in ANOMALIES), None)
+    if result is None or unit not in result.details:
+        return target
+
+    person = current_session(request)
+    requested_by = person.subject if person is not None else ""
+    outcome = request_restart_unit(generated_dir, unit, requested_by)
+
+    at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    record_action(generated_dir, host or None, ActionEvent(at, unit, requested_by, outcome.status, outcome.detail))
+    request.app.state.boot_check_actions[_action_key(host, unit)] = outcome
+
     return target
 
 

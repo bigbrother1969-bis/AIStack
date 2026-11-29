@@ -1,0 +1,48 @@
+# AIStack — the first action of the catalogue (level 2 of the autonomy
+# axis, CADRAGE-2026-11-29-premiere-action-ia-redemarrer-unite-systemd.md):
+# restarting a systemd unit AIStack has itself found failed, once an admin
+# has validated it from /boot-check/.
+#
+# Triggered by aistack-boot-actions.path whenever a new request file
+# appears, and once at boot in case one arrived while the unit was down.
+# Every request is revalidated here, fresh, against systemctl --failed —
+# never against what the request says, never against a stale read. Root,
+# because restarting another unit needs it; nothing here reads a log line,
+# a container, or an AI answer. One closed command per catalogue entry.
+#
+# Install (as root), once per host — see the manual, "Start-up checks":
+#
+#   install -m 0755 src/aistack/boot_actions.py /usr/local/sbin/aistack-boot-actions
+#   cp aistack-boot-actions.service aistack-boot-actions.path /etc/systemd/system/
+#   mkdir -p /etc/systemd/system/aistack-boot-actions.service.d
+#   # host.conf there: REQUESTS (twice, below)
+#   systemctl daemon-reload && systemctl enable --now aistack-boot-actions.path
+#   systemctl start aistack-boot-actions.service
+#
+# What it did: journalctl -u aistack-boot-actions -n 5
+
+[Unit]
+Description=AIStack boot actions (the one action the catalogue allows today, revalidated fresh before it runs)
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Set per host in aistack-boot-actions.service.d/host.conf — the requests
+# folder twice, since ReadWritePaths= does not expand variables. The same
+# folder as aistack-boot-facts.service's OUTPUT, with /boot-actions appended:
+#   [Service]
+#   Environment=REQUESTS=/srv/aistack/AIStack/reports/generated/boot-actions
+#   ReadWritePaths=/srv/aistack/AIStack/reports/generated/boot-actions
+Environment=REQUESTS=
+ExecStart=/usr/local/sbin/aistack-boot-actions --requests ${REQUESTS}
+Nice=10
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+# Restarting a unit is a request to PID 1 over its own bus, not a file or
+# network operation; root alone is enough to be allowed it, so nothing here
+# is granted beyond what writing the result file and reading the journal of
+# a unit's state already needs.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_CHOWN CAP_FOWNER
+TimeoutStartSec=1min

@@ -224,6 +224,12 @@ def create_app(
         ask_boot_check_detail or partial(ask_managed, BOOT_CHECK_DETAIL), BOOT_CHECK_DETAIL, journal
     )
     app.state.boot_check_sessions = {}
+    # /boot-check/'s "Appliquer" button (level 2 of the autonomy axis,
+    # CADRAGE-2026-11-29-premiere-action-ia-redemarrer-unite-systemd.md): the
+    # last outcome of restarting a unit, by host and unit name, for this
+    # process's lifetime — the journal on disk (`boot_checks.action_history`)
+    # is what survives a restart.
+    app.state.boot_check_actions = {}
     # /self-monitoring/'s "Demander à l'IA" button (CADRAGE 2026-11-29, point 7):
     # internal_only in ai_policy.yml, like boot_check.detail — AIStack's own
     # render pipeline watching itself, never anything typed.

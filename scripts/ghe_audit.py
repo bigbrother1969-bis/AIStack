@@ -63,8 +63,12 @@ GENERIC = (
 # What is written outside a transaction on purpose. `ADR-0027` § 11 reads
 # each of these files and the owner declared them exempt on 2026-11-17: what
 # they write is not a person's knowledge, and no person's choice triggers it.
-# A file is added here only by a decision recorded in that ADR; the audit
-# lists them apart so that what is left to do reads on its own.
+# `ADR-0036` adds the three `boot_actions`/`boot_checks.actions`/
+# `boot_checks.action_history` entries on the same basis: the request,
+# result and action-history files are the service's own state, never a
+# person's knowledge. A file is added here only by a decision recorded in
+# one of these ADRs; the audit lists them apart so that what is left to do
+# reads on its own.
 STATE = "the state a service keeps for itself"
 LOCK = "a process lock"
 INSTALLATION = "the installation"
@@ -90,6 +94,9 @@ EXEMPT_WRITES = {
     "src/aistack/generators/history.py": "the recognised writer of generated artifacts",
     "src/aistack/boot_checks/state.py": STATE,
     "src/aistack/boot_facts.py": STATE,
+    "src/aistack/boot_actions.py": STATE,
+    "src/aistack/boot_checks/actions.py": STATE,
+    "src/aistack/boot_checks/action_history.py": STATE,
     "src/aistack/host_collector.py": STATE,
     "src/aistack/firewall_snapshot.py": STATE,
     "src/aistack/host_hygiene.py": STATE,

@@ -361,3 +361,125 @@ def test_the_page_says_the_pertinence_rate_once_rounds_are_judged(tmp_path: Path
     page = signed_in(client(tmp_path)).get("/boot-check/?lang=en").text
 
     assert "Pertinence of the answers: 1 of 2 judged relevant (50%)." in page
+
+
+# --------------------------------------------------------------------
+# Level 2 of the autonomy axis — the admin-only "Appliquer" button,
+# restarting a unit the "failed_units" control already lists as failed
+# (CADRAGE-2026-11-29-premiere-action-ia-redemarrer-unite-systemd.md).
+# --------------------------------------------------------------------
+
+
+def write_failed_unit(tmp_path: Path, unit: str = "recours-collecte.service") -> None:
+    now = datetime.now(timezone.utc)
+    started = now.replace(microsecond=0).isoformat()
+    results = (Result("failed_units", "critical", "1 unit(s) failed", (unit,)),)
+    write_verdict(tmp_path, Verdict("critical", 1, now.isoformat(), "b", started, results))
+
+
+def test_an_admin_sees_the_apply_button_for_a_failed_unit(tmp_path: Path) -> None:
+    write_failed_unit(tmp_path)
+    page = signed_in(client(tmp_path)).get("/boot-check/?lang=en").text
+
+    assert 'action="/boot-check/apply/failed_units"' in page
+    assert 'name="unit" value="recours-collecte.service"' in page
+
+
+def test_a_non_admin_never_sees_the_apply_button(tmp_path: Path) -> None:
+    write_failed_unit(tmp_path)
+    page = as_user(client(tmp_path)).get("/boot-check/?lang=en").text
+
+    assert "/boot-check/apply/" not in page
+
+
+def test_no_apply_button_on_a_control_that_is_not_failed_units(tmp_path: Path) -> None:
+    write(tmp_path, "warning")  # "containers" is in anomaly here, not "failed_units"
+    page = signed_in(client(tmp_path)).get("/boot-check/?lang=en").text
+
+    assert "/boot-check/apply/" not in page
+
+
+def _apply_client(tmp_path: Path, outcome: object, port: int = 8186) -> tuple[TestClient, list[tuple[str, str]], Any, Any]:
+    import aistack.web.boot_check as boot_check_module
+
+    calls: list[tuple[str, str]] = []
+
+    def fake_request_restart_unit(generated_dir: Path, unit: str, requested_by: str, **_kwargs: object) -> object:
+        calls.append((unit, requested_by))
+        return outcome
+
+    return client(tmp_path, port), calls, fake_request_restart_unit, boot_check_module
+
+
+def test_applying_restarts_the_unit_and_journals_the_outcome(tmp_path: Path, monkeypatch) -> None:
+    from aistack.boot_checks.action_history import read_action_history
+    from aistack.boot_checks.actions import ActionResult
+
+    write_failed_unit(tmp_path)
+    web, calls, fake, module = _apply_client(tmp_path, ActionResult("ok", ""))
+    monkeypatch.setattr(module, "request_restart_unit", fake)
+    web = signed_in(web)
+
+    reply = web.post("/boot-check/apply/failed_units", data={"unit": "recours-collecte.service", "host": ""})
+
+    assert reply.status_code == 303
+    assert calls == [("recours-collecte.service", "sub-Tester")]
+
+    history = read_action_history(tmp_path, None)
+    assert len(history) == 1 and history[0].unit == "recours-collecte.service" and history[0].status == "ok"
+
+    page = web.get("/boot-check/?lang=en").text
+    assert "Action executed" in page and "recours-collecte.service" in page
+
+
+def test_a_non_admin_cannot_post_the_apply_route(tmp_path: Path, monkeypatch) -> None:
+    write_failed_unit(tmp_path)
+    web, calls, fake, module = _apply_client(tmp_path, None)
+    monkeypatch.setattr(module, "request_restart_unit", fake)
+
+    reply = as_user(web).post("/boot-check/apply/failed_units", data={"unit": "recours-collecte.service", "host": ""})
+
+    assert reply.status_code == 403
+    assert calls == []
+
+
+def test_applying_to_a_unit_not_currently_listed_as_failed_does_nothing(tmp_path: Path, monkeypatch) -> None:
+    """The code decides what may run, never the form: a unit this page is not
+    currently showing as failed (stale form, crafted request) is refused here,
+    before the host component is even asked."""
+
+    write_failed_unit(tmp_path, "recours-collecte.service")
+    web, calls, fake, module = _apply_client(tmp_path, None)
+    monkeypatch.setattr(module, "request_restart_unit", fake)
+    web = signed_in(web)
+
+    reply = web.post("/boot-check/apply/failed_units", data={"unit": "some-other.service", "host": ""})
+
+    assert reply.status_code == 303
+    assert calls == []
+
+
+def test_applying_to_a_control_that_is_not_failed_units_does_nothing(tmp_path: Path, monkeypatch) -> None:
+    write(tmp_path, "warning")  # "containers" is in anomaly, not "failed_units"
+    web, calls, fake, module = _apply_client(tmp_path, None)
+    monkeypatch.setattr(module, "request_restart_unit", fake)
+    web = signed_in(web)
+
+    reply = web.post("/boot-check/apply/containers", data={"unit": "olala", "host": ""})
+
+    assert reply.status_code == 303
+    assert calls == []
+
+
+def test_a_timed_out_result_is_journaled_too_with_a_warning_badge(tmp_path: Path, monkeypatch) -> None:
+    from aistack.boot_checks.actions import ActionResult
+
+    write_failed_unit(tmp_path)
+    web, calls, fake, module = _apply_client(tmp_path, ActionResult("timeout"))
+    monkeypatch.setattr(module, "request_restart_unit", fake)
+    web = signed_in(web)
+
+    web.post("/boot-check/apply/failed_units", data={"unit": "recours-collecte.service", "host": ""})
+    page = web.get("/boot-check/?lang=en").text
+
+    assert "no answer within 10 seconds" in page

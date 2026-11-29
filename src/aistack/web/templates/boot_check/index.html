@@ -36,6 +36,10 @@
     .ai-opinion p { margin: 0; color: #1F2937; white-space: pre-wrap; }
     .ai-unreachable { color: #8a1c1c; }
     .ai-check-before { color: #7d4e00; font-size: .8rem; margin: .4rem 0 0; }
+    .action-apply { margin: .5rem 0 0; }
+    .action-apply form { display: inline; }
+    .action-apply button { font-size: .8rem; padding: .25rem .6rem; border-radius: 6px; border: 1px solid #8a1c1c; background: #fde9e9; color: #8a1c1c; cursor: pointer; }
+    .action-apply .meta { margin: .3rem 0 0; }
   </style>
 </head>
 <body>
@@ -119,6 +123,18 @@
               </div>
               {% endfor %}
               {% if row.ai.asked %}<p class="ai-check-before">{{ t('boot_check.ai.check_before') }}</p>{% endif %}
+            </div>
+            {% endif %}
+            {% if row.restart %}
+            <div class="action-apply">
+              {% for unit in row.restart %}
+              <form method="post" action="{{ base }}/apply/{{ row.control | urlencode }}"><!--aistack:csrf-->
+                <input type="hidden" name="host" value="{{ section.host or '' }}">
+                <input type="hidden" name="unit" value="{{ unit.unit }}">
+                <button type="submit" title="{{ t('boot_check.actions.apply_tooltip') }}">{{ t('boot_check.actions.apply', unit=unit.unit) }}</button>
+              </form>
+              {% if unit.last_status_label %}<p class="meta">{{ t('boot_check.actions.last_result', status=unit.last_status_label) }}{% if unit.last_detail %} — {{ unit.last_detail }}{% endif %}</p>{% endif %}
+              {% endfor %}
             </div>
             {% endif %}
           </td>

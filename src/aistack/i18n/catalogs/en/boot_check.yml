@@ -329,3 +329,14 @@ ai:
     reason: "Why"
     explain: "In plain words"
     recommend: "What you could do"
+actions:
+  apply: "Apply: restart {unit}"
+  apply_tooltip: "Restarts this unit — the host rechecks itself, first, that it is still failed."
+  history_label: "Action executed"
+  summary: "Restart of {unit} requested by {by}"
+  last_result: "Last try: {status}"
+  status:
+    ok: "succeeded"
+    refused: "refused"
+    error: "failed"
+    timeout: "no answer within 10 seconds"

@@ -92,20 +92,26 @@ def test_signing_in_opens_a_secure_session_and_names_the_person(tmp_path: Path):
 
 
 def test_the_redirect_after_sign_in_stays_on_this_site(tmp_path: Path):
+    """CN6 : un retour générique (que ce soit `DEFAULT_NEXT` tel quel, ou
+    une cible dangereuse repliée dessus par `_safe_next`) atterrit sur la
+    console simplifiée, comme tout autre atterrissage par défaut."""
+
     provider = FakeProvider()
     web = client(build(tmp_path, provider))
 
     for target in ("//evil.example/x", "https://evil.example", "/\\evil"):
-        assert sign_in(web, provider, target) == "/console.html"
+        assert sign_in(web, provider, target) == "/simple"
 
 
-def test_an_admin_profile_still_lands_on_the_full_console_by_default(tmp_path: Path):
-    """GP3 (ADR-0034 § routage) : comportement inchangé pour un admin."""
+def test_an_admin_profile_now_also_lands_on_the_simple_console_by_default(tmp_path: Path):
+    """CN6 (ADR-0034 § routage) : AIStack s'ouvre par défaut sur la
+    console simplifiée pour tout le monde, profil admin compris — le
+    « Mode avancé (console complète) » reste un clic, pas l'atterrissage."""
 
     provider = FakeProvider()  # claims_for: groups=["aistack_admins"]
     web = client(build(tmp_path, provider))
 
-    assert sign_in(web, provider) == "/console.html"
+    assert sign_in(web, provider) == "/simple"
 
 
 def test_a_user_profile_lands_on_the_simple_console_by_default(tmp_path: Path):

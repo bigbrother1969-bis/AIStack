@@ -179,7 +179,29 @@ services:
 # act; this is where it is recorded.
 # ---------------------------------------------------------------
 #
-# **2.4.2 — published 2026-11-28, current; also `latest`.**
+# **2.5.0 — published 2026-11-29, current; also `latest`.**
+#
+#   bigbrother1969/aistack-core:2.5.0
+#   @sha256:9d41282673a1f9b1302ebfa8911608b2e81ecd53c437cd986ba11fbcfdedaf91
+#
+# Built from cfac997f (tag v2.5.0) on the reference host, behind the
+# terms OPS-0002 § *Publishing an image* requires: a clean tree, `main`,
+# HEAD equal to origin/main, and 4677 tests passing. Before the build, the
+# previous version (2.4.2) was pulled again and matched its recorded digest;
+# the older ones were not pulled again this time. Pushed under its
+# version and as `latest` — both name the same digest; its `revision` label
+# is cfac997f5ddca6b5e1e827bb73f058fabde95275. The digest is that of the manifest list the registry holds.
+# 2.5.0 ships self-monitoring of the console's own render pipeline, an AI
+# quality loop that judges and automatically retries its own answers, the
+# start-up checks opened to every signed-in profile with a per-control
+# "Ask the AI" button, a local emergency-admin panel linked to Pocket ID's
+# own admin screen, a single merged start-up-checks pill, and the
+# simplified console as the default for everyone — and fixes a defect the
+# pre-publication verification found: three "Ask the AI" buttons never
+# received a finding's specific evidence, only a generic summary:
+# `docs/04-handbook/RELEASE-NOTES.md`'s 2.5.0 entry gives the full account.
+#
+# **2.4.2 — published 2026-11-28, previous.**
 #
 #   bigbrother1969/aistack-core:2.4.2
 #   @sha256:6d1d90385144c0d46a380698488cff06715e2a21972960c8dd30c2356b3339c4

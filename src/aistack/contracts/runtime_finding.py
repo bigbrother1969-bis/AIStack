@@ -183,3 +183,26 @@ class RuntimeFinding:
                 f"{QUALIFICATIONS} and forbids more without the "
                 f"owner naming a fifth"
             )
+
+    def evidence_text(self, limit: int = 20) -> str:
+        """
+        The evidence's own facts, one per item, newline-joined — for an
+        AI Runtime operation's `context` (`aistack.ai_runtime.operations`),
+        which otherwise only reads `interpretation`/`remediation`: a short
+        summary that often does not itself name the specific fact (e.g.
+        which domain a weight is missing for) the evidence carries.
+        Capped at `limit` items so a long trace does not overrun a prompt.
+        A `MatchedLine` contributes its line of text, when non-empty; a
+        `CitedReading` contributes its reading, read as a plain string —
+        there is no log line to quote, but its fields still state a fact.
+        """
+
+        lines = []
+        for item in self.evidence[:limit]:
+            if isinstance(item, MatchedLine):
+                if item.entry.text:
+                    lines.append(item.entry.text)
+            else:
+                lines.append(repr(item.reading))
+
+        return "\n".join(lines)

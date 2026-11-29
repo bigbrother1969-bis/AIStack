@@ -53,9 +53,14 @@ def _placeholder_evidence() -> tuple[MatchedLine, ...]:
     """
     A finding reconstructed from the reasoning history carries no stored
     evidence (`serialize_ai_reasoning` never kept it) — but a
-    `RuntimeFinding` must cite at least one, and none of `evaluate`'s or
-    `run_diagnosis`'s prompts read `evidence` or `grounding` at all, so a
-    placeholder costs the retry nothing.
+    `RuntimeFinding` must cite at least one. The original detail is gone
+    regardless, so the retry's `context` passed to `run_diagnosis` below
+    is `retry_context` alone (what the previous verdict found wanting),
+    not `finding.evidence_text()` — unlike a fresh (non-retry) call, which
+    now sends `evidence_text()` as `context` so `reason`/`explain`/
+    `recommend` can read the specific fact a finding's `interpretation`
+    leaves out. A placeholder evidence here would only add noise, never
+    a fact worth sending.
     """
 
     return (MatchedLine(LogEntry(offset=0, text="(evidence not kept in the reasoning history)")),)

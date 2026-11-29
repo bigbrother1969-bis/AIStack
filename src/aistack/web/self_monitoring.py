@@ -183,6 +183,7 @@ def ask(request: Request, module: str) -> RedirectResponse:
             session["answers"],  # type: ignore[arg-type]
             ask_ai,
             lambda found_, done: record_ai_reasoning(found_, done, history),
+            context=the_finding.evidence_text(),
         )
 
     request.app.state.run_in_background(run)

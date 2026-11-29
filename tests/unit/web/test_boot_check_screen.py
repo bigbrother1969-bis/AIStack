@@ -95,9 +95,11 @@ class _Engine:
     def __init__(self, reachable: bool = True) -> None:
         self.reachable = reachable
         self.asked: list[tuple[str, str]] = []
+        self.contexts: list[str] = []
 
     def ask(self, finding: Any, operation: str, language: str, context: str = "") -> AIRuntimeAnswer:
         self.asked.append((operation, finding.subject))
+        self.contexts.append(context)
         return AIRuntimeAnswer(
             operation=operation,
             subject=finding.subject,
@@ -157,6 +159,9 @@ def test_an_admin_asking_the_ai_about_a_control_shows_its_three_opinions(tmp_pat
     assert "reason answer" in body and "explain answer" in body and "recommend answer" in body
     # The three operation labels (a runtime-built catalog key, like `control`/`status`): all three exist.
     assert "Why" in body and "In plain words" in body and "What you could do" in body
+    # The engine must receive the control's own detail line ("olala", the missing container),
+    # not just the summary already in `interpretation` — otherwise it cannot name the specific fix.
+    assert all("olala" in context for context in engine.contexts)
     # Asked once: a second click while answered does nothing new.
     assert web.post("/boot-check/ask/containers", data={"host": ""}).status_code == 303
     assert len(engine.asked) == 3

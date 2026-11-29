@@ -203,9 +203,11 @@ class _Engine:
     def __init__(self, reachable: bool = True) -> None:
         self.reachable = reachable
         self.asked: list[tuple[str, str]] = []
+        self.contexts: list[str] = []
 
     def ask(self, finding: Any, operation: str, language: str, context: str = "") -> AIRuntimeAnswer:
         self.asked.append((operation, finding.subject))
+        self.contexts.append(context)
         return AIRuntimeAnswer(
             operation=operation,
             subject=finding.subject,
@@ -250,6 +252,9 @@ def test_asking_the_ai_about_a_security_finding_shows_its_three_opinions(generat
     # Asked once: a second click while answered does nothing new.
     assert web.post("/simple/ask/security").status_code == 303
     assert len(engine.asked) == 3
+    # The engine must receive the finding's own evidence, not just interpretation/remediation
+    # — otherwise it cannot ground its answer in the specific fact that was found.
+    assert all(context.strip() for context in engine.contexts)
 
 
 def test_asking_the_ai_about_a_backup_anomaly_shows_its_three_opinions(generated: Path):

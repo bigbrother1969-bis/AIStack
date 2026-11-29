@@ -349,6 +349,7 @@ def ask(request: Request, control: str, host: str = Form("")) -> RedirectRespons
             session["answers"],  # type: ignore[arg-type]
             ask_ai,
             lambda found, done: record_ai_reasoning(found, done, history),
+            context=finding.evidence_text(),
         )
 
     request.app.state.run_in_background(run)

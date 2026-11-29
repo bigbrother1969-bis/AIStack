@@ -28,9 +28,11 @@ class _Engine:
     def __init__(self, reachable: bool = True) -> None:
         self.reachable = reachable
         self.asked: list[tuple[str, str]] = []
+        self.contexts: list[str] = []
 
     def ask(self, finding: Any, operation: str, language: str, context: str = "") -> AIRuntimeAnswer:
         self.asked.append((operation, finding.subject))
+        self.contexts.append(context)
         return AIRuntimeAnswer(
             operation=operation,
             subject=finding.subject,
@@ -149,6 +151,10 @@ def test_an_admin_asking_shows_its_three_opinions_and_is_asked_once(tmp_path: Pa
     assert "reason answer" in body and "explain answer" in body and "recommend answer" in body
     assert web.post("/self-monitoring/ask/aistack.cli.console_render").status_code == 303
     assert len(engine.asked) == 3
+
+    # The engine must receive the actual fact the vigil captured ("boom"), not just the
+    # generic interpretation/remediation — otherwise it cannot name a specific fix.
+    assert all(context == "boom" for context in engine.contexts)
 
 
 def test_the_cartouche_has_the_static_label_that_links_to_the_page() -> None:

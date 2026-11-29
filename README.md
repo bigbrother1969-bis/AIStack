@@ -9,9 +9,9 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 21
+  version: 22
   created: 2026-07-04
-  updated: 2026-11-28
+  updated: 2026-11-29
 ---
 
 # AIStack
@@ -30,9 +30,12 @@ AIStack does not aim to build the most powerful infrastructure.
 
 **Its ambition is to build the best understood and most sustainable one.**
 
-**New in 2.4 — AIStack manages who may do what on your own sign-in accounts, finds the Linux
-services running outside Docker, and the simplified console's "Ask the AI" button answers for
-real: see [What is new in 2.4](#what-is-new-in-24) below.** Since 2.3: the start-up checks. Since
+**New in 2.5 — AIStack notices when its own console stops rendering, judges the relevance of
+its own AI answers and retries a poor one automatically, and opens the start-up checks — with
+a per-control "Ask the AI" button — to every signed-in profile: see
+[What is new in 2.5](#what-is-new-in-25) below.** Since 2.4: profiles, the Linux services found
+outside Docker, and the simplified console's AI button answering for real, in
+[What was new in 2.4](#what-was-new-in-24). Since 2.3: the start-up checks. Since
 2.2: the read-only Cybersecurity Manager, the AI policy and the footprint, in
 [What was new in 2.2](#what-was-new-in-22). Since 2.1: why AIStack brings its own
 principles back, and how, in
@@ -40,31 +43,66 @@ principles back, and how, in
 
 ---
 
-## What is new in 2.4
+## What is new in 2.5
 
-AIStack 2.4 answers who may do what, gives a plain console to someone who is not an
-administrator, and finds what runs on a host outside Docker.
+AIStack 2.5 starts watching itself: it notices when its own console stops rendering, and it
+judges — and improves on — the relevance of the AI answers it already gives elsewhere. It also
+opens the start-up checks to everyone, not only the local network, and gives an admin more of
+Settings without reaching for Pocket ID.
 
-- **Profiles.** An admin assigns or revokes the admin or user role for any sign-in account you
-  already have, even before its first connection, from Settings; a revocation closes a session
-  already open. A `user` now lands on the simplified console by default, an admin on the full
-  one. `ADR-0034`.
-- **Linux services, outside Docker.** The scan that already finds your Docker hosts now also
-  asks each one about MariaDB/MySQL, PostgreSQL, Apache and PHP, keeps its own catalog, and
-  notices a failed unit, one installed but not running, or one running unconfigured — in the
-  health cockpit and on a new screen. An optional declaration compares it with what you expect.
-  `ADR-0035`.
-- **The simplified console answers for real.** Its "Ask the AI" button, a mock until now, asks
-  the same AI Runtime used elsewhere for a plain-language explanation and a suggestion — never
-  an action taken on its own. `ADR-0033`.
+- **AIStack notices when its own console stops rendering.** An exception inside the two renders
+  a person depends on to see anything at all used to be swallowed or merely logged — exactly
+  what let a production console sit frozen on a stale version for over 19 hours, unnoticed, until
+  this release. The vigil now records every pass of each render on its own, independently of
+  whether it has ever actually produced a page; a new "Auto-surveillance" tile says so, with the
+  same per-anomaly "Demander à l'IA" button as the start-up checks.
+- **AIStack judges its own AI answers.** A 4th AI Runtime operation, `evaluate`, reads the three
+  answers already given for a finding and judges whether they are pertinent — relevant / needs
+  review / off-topic, plus a short detail — never answering the finding itself. The vigil runs it
+  every pass and automatically asks again, with a different prompt, for an answer judged not
+  relevant, capped at two rounds. The aggregated rate joins "Qualité d'AIStack" on
+  `/boot-check/`.
+- **The start-up checks, open to anyone signed in — with an AI button.** `/boot-check/` moves
+  from LAN-only to public, signed-in-only; an admin additionally gets a "Demander à l'IA" button
+  on each control in anomaly, the same pipeline CN4's simplified console and `/security` already
+  use.
+- **The local emergency admin, managed from Settings.** A new panel lets an admin change the
+  local emergency-admin password without touching a file or restarting anything, and links
+  directly to Pocket ID's own admin screen.
+- **One pill, not one per host, for the start-up checks.** The health banner's indicator is now a
+  single merged pill across every host, naming whichever one carries the worst level — each
+  host's own detail stays the tooltip.
+- **The simplified console opens by default for everyone, admins included.** "Mode avancé" stays
+  one click away; a page requested directly is still honoured for every profile, as before.
+- **An AI button that can now name the specific fact it found.** Verifying this release's own
+  "Ask the AI" answers before publishing surfaced a gap: those prompts read a finding's short
+  summary but never the specific fact behind it (which domain, which container). Fixed for the
+  start-up checks, the auto-surveillance tile, and the simplified console.
 
-Version 2.4.1 is a patch release: the Sauvegardes button now answers for the worst anomaly
+Version 2.4.1 was a patch release: the Sauvegardes button now answers for the worst anomaly
 among all the start-up checks, the same ones the gauge above it reads — it used to answer
-only when one specific control was itself in anomaly. Version 2.4.2 is a further patch: the
+only when one specific control was itself in anomaly. Version 2.4.2 was a further patch: the
 button now shows a hand cursor on hover, like anything else you can click.
 
 *Everything that changed, version by version, in plain language:*
 [`docs/04-handbook/RELEASE-NOTES.md`](docs/04-handbook/RELEASE-NOTES.md).
+
+---
+
+## What was new in 2.4
+
+AIStack 2.4 answered who may do what, gave a plain console to someone who is not an
+administrator, and found what runs on a host outside Docker.
+
+- **Profiles.** An admin assigns or revokes the admin or user role for any sign-in account you
+  already have, even before its first connection, from Settings; a revocation closes a session
+  already open. `ADR-0034`.
+- **Linux services, outside Docker.** The scan that already finds your Docker hosts also asks
+  each one about MariaDB/MySQL, PostgreSQL, Apache and PHP, keeps its own catalog, and notices a
+  failed unit, one installed but not running, or one running unconfigured. `ADR-0035`.
+- **The simplified console answers for real.** Its "Ask the AI" button asks the same AI Runtime
+  used elsewhere for a plain-language explanation and a suggestion — never an action taken on
+  its own. `ADR-0033`.
 
 ---
 
@@ -211,8 +249,35 @@ explain and act on it:
 
 AIStack transforms observations into sustainable knowledge assets.
 
-### Concrete capabilities, as of 2.4.2
+### Concrete capabilities, as of 2.5.0
 
+- **Self-monitoring of AIStack's own render pipeline — new as of 2.5.0** — the vigil records
+  every pass of `console_render`/`health_render` to its own state, independently of whether
+  either has ever actually produced a page; a new "Auto-surveillance" tile in the health banner
+  says so, with the same per-anomaly "Demander à l'IA" button as the start-up checks (caller
+  `self_monitoring.detail`, internal only).
+- **A quality loop for AIStack's own AI answers — new as of 2.5.0** — a 4th AI Runtime
+  operation, `evaluate`, judges whether the three answers already given for a finding are
+  pertinent (relevant / needs review / off-topic, plus a detail), run by the vigil every pass
+  over every answer not yet judged; one judged not relevant is asked again, with a different
+  prompt, capped at two rounds. The aggregated rate joins "Qualité d'AIStack" on
+  `/boot-check/`.
+- **Start-up checks open to every signed-in profile, with an AI button — new as of 2.5.0** —
+  `/boot-check/` moves from LAN-only to public, signed-in-only; an admin additionally sees a
+  "Demander à l'IA" button on each control in anomaly, including on companion hosts, journaled
+  the same way as the simplified console's own button (caller `boot_check.detail`, internal
+  only).
+- **The local emergency admin, managed from Settings — new as of 2.5.0** — an admin changes
+  the local emergency-admin password (12 characters or more, with confirmation), applied
+  immediately, and reaches Pocket ID's own admin screen directly, from the same panel.
+- **One pill for the start-up checks, merged across hosts — new as of 2.5.0** — `/boot-state`
+  returns a single pill — one host's own line when it is the only one known, otherwise the
+  worst level among them, naming which host or hosts carry it; the full per-machine detail on
+  `/boot-check/` is unchanged.
+- **The simplified console, the default for everyone — new as of 2.5.0** — signing in lands
+  every profile, admin included, on the simplified console by default; "Mode avancé" stays one
+  click away, and a page requested directly before signing in is still honoured, for every
+  profile.
 - **Profiles — new as of 2.4.0** — an admin assigns or revokes, from Settings, the admin or
   user role of any sign-in account you already have, even before its first connection; every
   change is logged, who did what and when. A revocation closes a session already open, not only
@@ -226,7 +291,9 @@ AIStack transforms observations into sustainable knowledge assets.
   read — never an action taken on its own; Mises à jour points to the Quai instead, where that
   domain is already governed for real. **New as of 2.4.1**: Sauvegardes answers for the worst
   anomaly among *all* the start-up checks, the same ones the gauge itself reads, instead of
-  only when one specific control was in anomaly.
+  only when one specific control was in anomaly. **New as of 2.5.0**: its answers, like the
+  start-up checks' and the auto-surveillance tile's, now draw on the finding's own evidence —
+  the specific fact a summary alone did not name — not only its short interpretation.
   [`ADR-0033`](docs/01-architecture/adr/ADR-0033-Console-Simplifiee.md).
 - **Linux services, outside Docker — new as of 2.4.0** — the network scan that already finds
   your Docker hosts also asks each one, for MariaDB/MySQL, PostgreSQL, Apache and PHP: installed,
@@ -712,8 +779,8 @@ got past its absence.
   and criteria 2.5 and 2.6 of the official validation suite (`STD-0300`) fail the
   day the bundle is no longer `clean: True`.
 
-**As of 2.4.2**: `pytest -q` — **4590 passed**; `ruff check src tests` — all
-checks passed; `mypy` — no issues found in **702 source files**;
+**As of 2.5.0**: `pytest -q` — **4677 passed**; `ruff check src tests` — all
+checks passed; `mypy` — no issues found in **708 source files**;
 `python -m aistack.cli.knowledge_integrity` — **73 knowledge artifacts**,
 `blocking: 0   warnings: 0   clean: True`.
 

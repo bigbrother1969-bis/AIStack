@@ -7,11 +7,11 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 1.26
+  version: 1.27
   status: Draft
   owner: Foundation
   created: 2026-09-04
-  updated: 2026-11-28
+  updated: 2026-11-29
 
 relations:
   references:
@@ -37,6 +37,106 @@ bottom. An entry is written when the version is bumped, per `OPS-0002` §
 *Recording what's new* — `GOV-0002/OS-055`. This document does not replace
 `docker-compose.yml`, which is where the digest that proves a build lives;
 it says what the build was *for*.
+
+---
+
+## 2.5.0 — 2026-11-29
+
+**AIStack notices when its own console stops rendering and says so, judges the
+relevance of its own AI answers and retries a poor one automatically, exposes
+the start-up checks to every signed-in profile with a per-control "Ask the AI"
+button, lets an admin change the local emergency password and reach Pocket
+ID's own admin screen from Settings, merges the start-up-checks indicator
+into one pill instead of one per host, and opens on the simplified console by
+default for everyone, admins included. Every "Ask the AI" button now also
+sends the AI engine the specific fact it found, not just a generic summary.
+`latest` names this version.**
+
+### What you may notice
+
+- **One pill, not one per host.** The "État de santé du homelab" banner used
+  to add one start-up-checks indicator per host (MSI, Raspberry…), stitched
+  together on the client. `/boot-state` now returns a single merged pill: one
+  host's own line when it is the only one known, otherwise the worst level
+  among them (alert > to watch > not instrumented > clean), naming which host
+  or hosts carry it — each host's own detail stays the tooltip, and the full
+  per-machine detail on `/boot-check/` is unchanged.
+- **The simplified console is the default for everyone.** Signing in used to
+  land an `admin` profile on the full console by default (`ADR-0034`); every
+  profile now lands on the simplified console by default, "Mode avancé"
+  staying one click away for an admin, exactly as before. A page requested
+  directly before signing in is still honoured, for every profile, as before.
+- **The start-up checks, open to anyone signed in — with an AI button.**
+  `/boot-check/` moves from LAN-only to public, signed-in-only: any
+  connected profile can read it, on both listeners. An admin additionally
+  sees a "Demander à l'IA" button on each control in anomaly (never on a
+  skipped one), including on companion hosts — the same `reason`/`explain`/
+  `recommend` pipeline CN4's simplified console and `/security` already use
+  (caller `boot_check.detail`, internal only), journaled the same way.
+- **The local emergency admin, managed from Settings.** A new panel lets an
+  admin change the local emergency-admin password (12 characters or more,
+  with confirmation) without touching a file or restarting anything —
+  applied immediately — and links directly to Pocket ID's own admin screen
+  for the accounts Pocket ID governs. The roles/entitlements page itself was
+  already shipped at 2.4.0 (`ADR-0034`).
+- **AIStack judges its own AI answers.** A 4th AI Runtime operation,
+  `evaluate`, reads the three answers already given for a finding (`reason`/
+  `explain`/`recommend`) and judges whether they are pertinent — a closed
+  verdict (relevant / needs review / off-topic) plus a short detail, never a
+  new answer to the finding itself. The vigil runs it every pass (15
+  minutes) over every answer not yet judged, and automatically asks again,
+  with a different prompt, for one judged not relevant — capped at two
+  rounds so a finding the engine keeps judging poorly stops retrying rather
+  than looping forever. The aggregated relevance rate joins the existing
+  "Qualité d'AIStack" section of `/boot-check/`.
+- **AIStack notices when its own console stops rendering.** Until now, an
+  exception inside `console_render` or `health_render` was either swallowed
+  at container start or merely logged by the vigil, with nothing to show for
+  it beyond a page that silently stopped updating — which is exactly what
+  happened in production for over 19 hours before this was found. The vigil
+  now records every pass of each render to its own state, independently of
+  whether the render it watches has ever actually produced a page; a new
+  "Auto-surveillance" tile in the health banner says so, with the same kind
+  of per-anomaly "Demander à l'IA" button as the start-up checks.
+- **An AI button that can now name the specific fact it found.** Verifying
+  the auto-surveillance button's own answer before publishing this release
+  surfaced a defect: `reason`/`explain`/`recommend` read a finding's
+  `interpretation`/`remediation` — short summaries — but never its
+  `evidence`, the field that carries the specific fact (which domain, which
+  container, which line) a summary alone often does not name.
+  `/troubleshooting` and `/security` already built a correct context from
+  their own facts; the simplified console's button (2.4.0), `/boot-check/`'s
+  new button and the auto-surveillance button above were the three missing
+  it. Fixed for all three; `/boot-check/` and the simplified console answers
+  may now read more specifically than they used to for the same anomalies.
+
+### To do when upgrading
+
+- Set `AISTACK_VERSION=2.5.0` in `.env`, then `docker compose pull && docker compose up -d`.
+- Nothing to declare: no new file under `./config`, and no existing one changes shape.
+
+### Not changed
+
+Profiles and Linux services (2.4.0), the Cybersecurity Manager, the AI-Engine
+Manager, the Quai, and everything else from 2.4.2 work exactly as before.
+Your `./config` and your data are kept.
+
+### Known limits
+
+- The stale "Version X.Y.Z" shown on a console page after an upgrade (raised
+  alongside the render failure this release addresses) was diagnosed as a
+  caching issue, not a rendering defect — it is not addressed by this
+  release and stays open.
+- A finding re-asked by the quality loop's automatic retry draws its
+  `evidence` from the reasoning history, which does not keep the original
+  facts — the retry's answer rests on the previous verdict's own wording,
+  not on the finding's specific facts, unlike a first-round ask.
+- The "Qualité d'AIStack" relevance verdict is the AI judging its own earlier
+  answer; it says whether an answer reads as pertinent, not that acting on it
+  resolved the underlying anomaly.
+
+`pytest -q` — 4677 passed; `mypy` — 708 files; 73 knowledge artifacts,
+`blocking: 0   warnings: 0   clean: True`.
 
 ---
 

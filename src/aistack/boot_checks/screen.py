@@ -119,6 +119,40 @@ def sentence(t: Callable[..., str], shown: Indicator, host: str | None = None) -
     )
 
 
+# Worst first: a pill naming several hosts picks the level none of them should be judged better than.
+_SEVERITY = {"alert": 0, "watch": 1, "not-instrumented": 2, "clean": 3}
+_MERGED_KEY = {"clean": "ok", "watch": "watch", "alert": "alert"}
+
+
+def merged(t: Callable[..., str], indicators: list[tuple[str | None, Indicator]]) -> tuple[str, str, str, str]:
+    """One pill for every host (CN5): this machine's own line when it is the
+    only one; otherwise the worst level across all of them, naming the
+    host(s) that carry it, with every host's own line kept as the tooltip
+    so the detail is never lost, only moved out of the strip.
+
+    Returns (status, level, text, title).
+    """
+
+    if len(indicators) == 1:
+        host, shown = indicators[0]
+        text, title = sentence(t, shown, host)
+        return shown.status, shown.level, text, title
+
+    def name(host: str | None) -> str:
+        return t("boot_check.indicator.merged.this_host") if host is None else host
+
+    _, worst = min(indicators, key=lambda item: _SEVERITY.get(item[1].level, 2))
+    named = ", ".join(name(host) for host, shown in indicators if shown.level == worst.level)
+    key = _MERGED_KEY.get(worst.level, "unknown")
+    text = (
+        t("boot_check.indicator.merged.ok")
+        if worst.level == "clean"
+        else t(f"boot_check.indicator.merged.{key}", hosts=named)
+    )
+    title = "\n".join(sentence(t, shown, host)[0] for host, shown in indicators)
+    return worst.status, worst.level, text, title
+
+
 def read_indicator(generated_dir: Path, now: datetime | None = None, host: str | None = None) -> Indicator:
     return indicator(read_verdict(generated_dir, host), now or datetime.now(timezone.utc))
 

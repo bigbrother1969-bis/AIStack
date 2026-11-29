@@ -87,7 +87,11 @@ def test_the_cartouche_has_the_static_label_that_links_to_the_page() -> None:
     assert "Contrôles du démarrage" in document and "<script" not in document
 
 
-def test_a_companion_has_its_own_pill_and_its_own_part_of_the_page(tmp_path: Path) -> None:
+def test_a_companion_merges_into_one_pill_naming_the_worst_host(tmp_path: Path) -> None:
+    """CN5 : la MSI et le Raspberry ne tirent plus chacun leur pastille dans
+    le bandeau — une seule, au pire des deux, nomme l'hôte en cause ; le
+    détail par machine reste entier sur /boot-check/."""
+
     write(tmp_path)
     now = datetime.now(timezone.utc)
     started = (now.replace(microsecond=0)).isoformat()
@@ -99,13 +103,47 @@ def test_a_companion_has_its_own_pill_and_its_own_part_of_the_page(tmp_path: Pat
     web = signed_in(client(tmp_path))
     pills = web.get("/boot-state?lang=en").json()["pills"]
 
-    assert [pill["host"] for pill in pills] == ["", "backup-host"]
-    assert pills[1]["text"].startswith("Start of backup-host: 1 to fix") and pills[1]["level"] == "alert"
+    assert len(pills) == 1
+    assert pills[0]["host"] == "" and pills[0]["level"] == "alert" and pills[0]["status"] == "critical"
+    assert pills[0]["text"] == "Start: to fix (backup-host)"
 
     page = web.get("/boot-check/?lang=en").text
 
     assert 'id="backup-host"' in page and "Machine backup-host" in page and "boot-facts.json is old" in page
     assert "Reachable" in page
+
+
+def test_the_merged_pill_names_every_host_tied_for_the_worst_level(tmp_path: Path) -> None:
+    """Deux hôtes aussi mauvais l'un que l'autre sont tous les deux nommés,
+    « cet hôte » désignant la machine principale."""
+
+    write(tmp_path, "critical")
+    now = datetime.now(timezone.utc)
+    started = (now.replace(microsecond=0)).isoformat()
+    write_verdict(
+        tmp_path,
+        Verdict("critical", 1, now.isoformat(), "b2", started, (Result("reachable", "critical", "boot-facts.json is old", ()),), ()),
+        "backup-host",
+    )
+    pill = signed_in(client(tmp_path)).get("/boot-state?lang=fr").json()["pills"][0]
+
+    assert pill["text"] == "Démarrage : à corriger (cet hôte, backup-host)"
+
+
+def test_the_merged_pill_says_all_well_only_when_every_host_is(tmp_path: Path) -> None:
+    write(tmp_path)
+    now = datetime.now(timezone.utc)
+    started = (now.replace(microsecond=0)).isoformat()
+    write_verdict(
+        tmp_path,
+        Verdict("ok", 0, now.isoformat(), "b2", started, (Result("reachable", "ok", "reached", ()),), ()),
+        "backup-host",
+    )
+    pill = signed_in(client(tmp_path)).get("/boot-state?lang=en").json()["pills"][0]
+
+    assert pill["host"] == "" and pill["level"] == "clean" and pill["status"] == "ok"
+    assert pill["text"] == "Start: all well on every host"
+    assert "backup-host" in pill["title"] and pill["title"].count("\n") == 1
 
 
 def test_the_page_says_the_circumstances_and_marks_the_extra_controls(tmp_path: Path) -> None:

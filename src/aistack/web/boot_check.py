@@ -26,7 +26,7 @@ from aistack.boot_checks.phrases import say
 from aistack.boot_checks.quality import read_quality, unexplained
 from aistack.boot_checks.controls import ANOMALIES
 from aistack.boot_checks.history import open_since, read_history
-from aistack.boot_checks.screen import LEVELS, companions, elapsed, read_indicator, read_indicators, sentence
+from aistack.boot_checks.screen import LEVELS, companions, elapsed, merged, read_indicator, read_indicators
 from aistack.boot_checks.state import Verdict, read_verdict
 from aistack.i18n import Translator
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
@@ -54,17 +54,17 @@ def _language(request: Request) -> PageLanguage:
 
 @state_router.get(STATE_PATH, include_in_schema=False)
 def state(request: Request) -> JSONResponse:
+    """One pill for every host (CN5): the MSI and a Raspberry no longer draw
+    one badge each — the strip shows the worst of the two, and `/boot-check/`
+    still has the detail machine by machine."""
+
     if current_session(request) is None:
         return JSONResponse({})
 
     t = _language(request).t
-    pills = []
+    status, level, text, title = merged(t, read_indicators(request.app.state.generated_dir))
 
-    for host, shown in read_indicators(request.app.state.generated_dir):
-        text, title = sentence(t, shown, host)
-        pills.append({"host": host or "", "level": shown.level, "text": text, "title": title, "status": shown.status})
-
-    return JSONResponse({"pills": pills})
+    return JSONResponse({"pills": [{"host": "", "level": level, "text": text, "title": title, "status": status}]})
 
 
 def _stamp(value: str | None) -> str:
@@ -214,28 +214,23 @@ def index(request: Request) -> Response:
 # on a page with the strip's indicator it asks `/boot-state` and says how the
 # start is going, elsewhere it does nothing. The console page itself stays
 # script-free, and keeps its static label when nobody is signed in.
+#
+# CN5: `/boot-state` now answers with a single merged pill (the worst host
+# wins), so this no longer appends one badge per host — `/boot-check/` is
+# where the per-host detail lives.
 SNIPPET = """<script>
 (function () {
   var mark = document.getElementById("boot-indicator");
   if (!mark || !window.fetch) { return; }
-  function draw(node, found) {
-    node.textContent = found.text;
-    node.className = "domain-badge badge-" + found.level;
-    node.title = found.title;
-  }
   fetch("/boot-state" + window.location.search, { credentials: "same-origin", headers: { "Accept": "application/json" } })
     .then(function (r) { return r.ok ? r.json() : {}; })
     .then(function (found) {
       var pills = found && found.pills;
       if (!pills || !pills.length) { return; }
-      draw(mark, pills[0]);
-      var last = mark.parentNode;
-      for (var i = 1; i < pills.length; i++) {
-        var more = document.createElement("a");
-        more.href = "/boot-check/#" + encodeURIComponent(pills[i].host);
-        draw(more, pills[i]);
-        mark.parentNode.appendChild(more);
-      }
+      var pill = pills[0];
+      mark.textContent = pill.text;
+      mark.className = "domain-badge badge-" + pill.level;
+      mark.title = pill.title;
     })
     .catch(function () {});
 })();

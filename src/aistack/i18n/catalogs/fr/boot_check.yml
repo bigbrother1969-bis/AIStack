@@ -17,6 +17,12 @@ indicator:
   title_pending: "L'hôte a démarré il y a {elapsed} ; les contrôles attendent que les conteneurs soient montés."
   title_anomaly: "L'hôte a démarré il y a {elapsed}. Ouvrir les contrôles du démarrage pour voir ceux qui échouent."
   title_unknown: "Les contrôles n'ont pas pu juger le démarrage : {note}"
+  merged:
+    this_host: "cet hôte"
+    ok: "Démarrage : tout va bien sur tous les hôtes"
+    watch: "Démarrage : à surveiller ({hosts})"
+    alert: "Démarrage : à corriger ({hosts})"
+    unknown: "Démarrage : non jugé ({hosts})"
 elapsed:
   days: "{d} j {h} h"
   hours: "{h} h {m}"

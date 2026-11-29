@@ -17,6 +17,12 @@ indicator:
   title_pending: "The host started {elapsed} ago and the checks wait for the containers to come up."
   title_anomaly: "The host started {elapsed} ago. Open the start-up checks for the controls that fail."
   title_unknown: "The checks could not judge the start: {note}"
+  merged:
+    this_host: "this host"
+    ok: "Start: all well on every host"
+    watch: "Start: to watch ({hosts})"
+    alert: "Start: to fix ({hosts})"
+    unknown: "Start: not judged ({hosts})"
 elapsed:
   days: "{d} d {h} h"
   hours: "{h} h {m}"

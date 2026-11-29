@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ t('self_monitoring.title') }}</title>
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: 2rem auto; color: #1f2933; }
+    header { margin-bottom: 1.5rem; }
+    .meta { color: #666; font-size: .85rem; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: #fafafa; }
+    .box h2 { margin: 0 0 .6rem; font-size: 1.05rem; }
+    .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .75rem; }
+    .badge.ok { background: #dff6dd; color: #116329; }
+    .badge.failing { background: #fde2e2; color: #8a1c1c; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #eee; vertical-align: top; }
+    code { background: #eef1f4; padding: .05rem .3rem; border-radius: 4px; white-space: pre-wrap; }
+    .top { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1rem; font-size: .88rem; }
+    .top a { color: #1f6feb; text-decoration: none; }
+    .top a:hover { text-decoration: underline; }
+    .lang-switch { display: inline-flex; align-items: center; gap: .5rem; }
+    .lang-switch a, .lang-switch .lang-current { display: inline-flex; line-height: 0; }
+    .lang-switch .flag { width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px #dde4ed; opacity: .55; }
+    .lang-switch a:hover .flag { opacity: 1; }
+    .lang-switch .lang-current .flag { opacity: 1; box-shadow: 0 0 0 2px #16335c; }
+    .ai-ask button { font-size: .8rem; padding: .25rem .6rem; border-radius: 6px; border: 1px solid #1f6feb; background: #eef4ff; color: #1f6feb; cursor: pointer; }
+    .ai-pending { color: #9CA3AF; font-style: italic; margin: .4rem 0 0; }
+    .ai-opinion { margin: .4rem 0 0; }
+    .ai-opinion h4 { font-size: .78rem; margin: 0 0 .1rem; color: #374151; }
+    .ai-opinion p { margin: 0; color: #1F2937; white-space: pre-wrap; }
+    .ai-unreachable { color: #8a1c1c; }
+    .ai-check-before { color: #7d4e00; font-size: .8rem; margin: .4rem 0 0; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <a href="/console.html?lang={{ lang }}" title="{{ t('common.tooltip.back_to_console') }}">{{ t('common.console.back') }}</a>
+    <!--aistack:session-->
+    <nav class="lang-switch" aria-label="{{ t('common.language.switch_label') }}">
+      {% for option in language_options %}{% if option.current %}<span class="lang-current" lang="{{ option.code }}" title="{{ option.name }}" aria-current="true">{% else %}<a href="?lang={{ option.code }}" hreflang="{{ option.code }}" lang="{{ option.code }}" title="{{ option.name }}">{% endif %}{% if option.flag %}<img class="flag" src="{{ option.flag }}" alt="{{ option.name }}" width="24" height="16">{% else %}{{ option.name }}{% endif %}{% if option.current %}</span>{% else %}</a>{% endif %}{% endfor %}
+    </nav>
+  </div>
+  <header>
+    <h1>{{ t('self_monitoring.heading') }}</h1>
+    <p class="meta">{{ t('self_monitoring.meta') }}</p>
+  </header>
+
+  <div class="box">
+    <table>
+      <thead><tr><th>{{ t('self_monitoring.module.console_render') }} / {{ t('self_monitoring.module.health_render') }}</th><th></th><th>{{ t('self_monitoring.since') }}</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.label }}</td>
+          <td><span class="badge {{ 'ok' if row.ok else 'failing' }}">{{ t('self_monitoring.status.ok') if row.ok else t('self_monitoring.status.failing') }}</span></td>
+          <td>{{ row.since }}</td>
+        </tr>
+        {% if not row.ok %}
+        <tr>
+          <td></td>
+          <td colspan="2">
+            <p class="meta"><strong>{{ t('self_monitoring.detail.heading') }}</strong></p>
+            <code>{{ row.detail if row.detail else t('self_monitoring.detail.none') }}</code>
+            {% if row.ai is not none %}
+            <div class="ai-ask">
+              {% if not row.ai.asked %}
+              <form method="post" action="{{ base }}/ask/{{ row.module | urlencode }}"><!--aistack:csrf-->
+                <button type="submit" title="{{ t('self_monitoring.ai.ask_tooltip') }}">{{ t('self_monitoring.ai.ask') }}</button>
+              </form>
+              {% endif %}
+              {% if row.ai.pending %}<p class="ai-pending">{{ t('self_monitoring.ai.pending') }}</p>{% endif %}
+              {% for opinion in row.ai.opinions %}
+              <div class="ai-opinion">
+                <h4>{{ opinion.label }}</h4>
+                {% if opinion.answer.reachable %}
+                <p>{{ opinion.answer.response }}</p>
+                {% else %}
+                <p class="ai-unreachable">{{ opinion.unreachable }}</p>
+                {% endif %}
+              </div>
+              {% endfor %}
+              {% if row.ai.asked %}<p class="ai-check-before">{{ t('self_monitoring.ai.check_before') }}</p>{% endif %}
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

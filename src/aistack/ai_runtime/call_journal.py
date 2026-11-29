@@ -51,6 +51,11 @@ BOOT_CHECK_DETAIL = "boot_check.detail"
 # they trigger — one caller for the whole loop, `internal_only` in
 # `ai_policy.yml` like every other unattended, vigil-driven call.
 AI_QUALITY_LOOP = "ai_quality.loop"
+# `/self-monitoring/`'s "Demander à l'IA" button (CADRAGE 2026-11-29, point 7):
+# one click per render in anomaly (`console_render`/`health_render`),
+# `internal_only` in `ai_policy.yml` — AIStack's own operational facts, like
+# `BOOT_CHECK_DETAIL` already is.
+SELF_MONITORING_DETAIL = "self_monitoring.detail"
 
 
 @dataclass(frozen=True)

@@ -23,6 +23,9 @@
 #   ai_quality.loop   the quality loop (CADRAGE 2026-11-29): the vigil's own automatic judgement of
 #                     the pertinence of an earlier answer, and the redéclenchement it may trigger;
 #                     no owner is watching, so it stays internal like `boot_checks`
+#   self_monitoring.detail the "Demander à l'IA" button of /self-monitoring/ (CADRAGE 2026-11-29,
+#                     point 7), one per render in anomaly; AIStack's own operational facts, like
+#                     `boot_check.detail` already is
 #
 # An engine is internal when it runs on a loopback or private (LAN) address,
 # or on a host name listed in `internal_hosts`; Gemini is always external.
@@ -39,6 +42,7 @@ callers:
   simple_console: external_allowed
   boot_check.detail: internal_only
   ai_quality.loop: internal_only
+  self_monitoring.detail: internal_only
 
 internal_hosts: []
 

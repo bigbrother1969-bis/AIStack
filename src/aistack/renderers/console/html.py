@@ -180,6 +180,15 @@ def _render_health_cartouche(
         f'  <div class="cartouche-boot"><a id="boot-indicator" class="domain-badge badge-not-instrumented" href="/boot-check/" '
         f'title="{escape_text(t("console.tooltip.boot_indicator"))}">{escape_text(t("console.cartouche.boot_label"))}</a></div>'
     )
+    # The self-monitoring indicator (CADRAGE 2026-11-29, point 7): a static
+    # label like `boot_html`, for the same reason — it must stay accurate
+    # even when the render producing the rest of this very page is the thing
+    # that just stopped working. A signed-in person's page fills it from
+    # `/self-monitoring/state`.
+    self_monitoring_html = (
+        f'  <div class="cartouche-self-monitoring"><a id="self-monitoring-indicator" class="domain-badge badge-not-instrumented" href="/self-monitoring/" '
+        f'title="{escape_text(t("console.tooltip.self_monitoring_indicator"))}">{escape_text(t("console.cartouche.self_monitoring_label"))}</a></div>'
+    )
 
     return f"""<section class="health-cartouche" title="{escape_text(t("console.tooltip.cartouche"))}">
   <div class="cartouche-header">
@@ -191,6 +200,7 @@ def _render_health_cartouche(
 {badges}
   </div>
 {boot_html}
+{self_monitoring_html}
   <a class="cartouche-link" href="/health.html" title="{escape_text(t("console.tooltip.detail_link"))}">{escape_text(t("console.cartouche.detail_link"))}</a>
 </section>"""
 

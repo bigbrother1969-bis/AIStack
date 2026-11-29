@@ -219,3 +219,60 @@ def test_the_quality_loop_runs_every_pass() -> None:
     every pass, through the same `RENDERS` mechanism as the other renders."""
 
     assert "aistack.cli.ai_quality_loop" in vigil.RENDERS
+
+
+# --------------------------------------------------------------------
+# Self-monitoring of the render pipeline (CADRAGE 2026-11-29,
+# auto-detection-pannes-pipeline-rendu, point 7)
+# --------------------------------------------------------------------
+
+
+def test_both_watched_renders_are_in_renders() -> None:
+    from aistack.vigil import self_monitoring
+
+    assert set(self_monitoring.WATCHED) <= set(vigil.RENDERS)
+
+
+def test_render_records_a_watched_module_s_outcome_and_leaves_the_others_to_plain_run(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from aistack.vigil import self_monitoring
+
+    monkeypatch.setattr(vigil, "first_renders", lambda generated: [])
+    monkeypatch.setattr(vigil, "_assess", lambda generated: None)
+    monkeypatch.setattr(vigil, "_boot_check", lambda generated: None)
+
+    watched_calls = []
+    plain_calls = []
+
+    def fake_watched(module: str) -> tuple[bool, str]:
+        watched_calls.append(module)
+        return (module != "aistack.cli.console_render"), "ValueError: boom"
+
+    monkeypatch.setattr(vigil, "_run_watched", fake_watched)
+    monkeypatch.setattr(vigil, "_run", lambda module: plain_calls.append(module))
+
+    vigil._render(tmp_path)
+
+    assert set(watched_calls) == set(self_monitoring.WATCHED)
+    assert "aistack.cli.declarations_observe" in plain_calls
+    assert "aistack.cli.console_render" not in plain_calls
+
+    state = self_monitoring.read_state(tmp_path / "self-monitoring.json")
+    assert state["aistack.cli.console_render"]["ok"] is False
+    assert state["aistack.cli.console_render"]["detail"] == "ValueError: boom"
+    assert state["aistack.cli.health_render"]["ok"] is True
+
+
+def test_run_watched_catches_a_timeout_as_a_failure(monkeypatch) -> None:
+    import subprocess as subprocess_module
+
+    def fake_run(*args, **kwargs):
+        raise subprocess_module.TimeoutExpired(cmd="x", timeout=900)
+
+    monkeypatch.setattr(vigil.subprocess, "run", fake_run)
+
+    ok, detail = vigil._run_watched("aistack.cli.console_render")
+
+    assert ok is False
+    assert "900" in detail

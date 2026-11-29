@@ -255,15 +255,21 @@ class _Done:
 
 
 def test_the_vigil_runs_the_assessment_then_the_renders(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from aistack.vigil import self_monitoring
+
     ran: list[object] = []
 
     monkeypatch.setattr(vigil, "_assess", lambda generated: ran.append(("assess", generated)))
     monkeypatch.setattr(vigil, "_boot_check", lambda generated: ran.append(("boot", generated)))
     monkeypatch.setattr(vigil, "_run", lambda module: ran.append(module))
+    # `console_render`/`health_render` are watched (CADRAGE 2026-11-29, point
+    # 7) and go through `_run_watched` instead, for the self-monitoring state.
+    monkeypatch.setattr(vigil, "_run_watched", lambda module: (ran.append(module), (True, ""))[1])
     monkeypatch.setattr(vigil, "first_renders", lambda generated, run=None: [])
     vigil._render(tmp_path)
 
     assert ran == [("assess", tmp_path), ("boot", tmp_path), *vigil.RENDERS]
+    assert self_monitoring.read_state(tmp_path / "self-monitoring.json")["aistack.cli.console_render"]["ok"] is True
 
 
 def test_the_start_up_checks_are_run_with_the_data_directory_and_every_verdict_is_an_answer(

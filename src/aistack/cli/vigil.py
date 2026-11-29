@@ -42,7 +42,7 @@ from aistack.declaration.validate import read_invalid
 from aistack.security import series, window
 from aistack.security.definition import SecurityDefinition
 from aistack.security.yaml import load_security_yaml
-from aistack.vigil import boot_notify, notify, security_notify, snapshot
+from aistack.vigil import boot_notify, notify, security_notify, self_monitoring, snapshot
 
 GENERATED_DIR = Path("reports/generated")
 # One start-up check pass, the wait for the AI engine included (`boot_checks.choice.ASK_SECONDS`, 300 s, is the engine's share).
@@ -76,6 +76,29 @@ def _run(module: str) -> None:
     done = subprocess.run([sys.executable, "-m", module], capture_output=True, text=True, timeout=900)
     if done.returncode != 0:
         print(f"{module}: exit {done.returncode}: {(done.stderr or done.stdout).strip()[-400:]}", flush=True)
+
+
+def _run_watched(module: str) -> tuple[bool, str]:
+    """Like `_run`, but returns the outcome instead of only printing it: the
+    self-monitoring watch (CADRAGE 2026-11-29, point 7) needs to know, for
+    `console_render` and `health_render`, not just that a pass failed but
+    that it did, durably, past this one `print`. A hang counts as a failure
+    too — the previous verdict standing (`_boot_check`'s own choice) is
+    right for a start-up check, but a render that never finishes is exactly
+    the "no page produced" this watch exists to catch."""
+
+    try:
+        done = subprocess.run([sys.executable, "-m", module], capture_output=True, text=True, timeout=900)
+    except subprocess.TimeoutExpired:
+        detail = "no answer within 900 s"
+        print(f"{module}: {detail}", flush=True)
+        return False, detail
+
+    detail = (done.stderr or done.stdout).strip()[-400:]
+    if done.returncode != 0:
+        print(f"{module}: exit {done.returncode}: {detail}", flush=True)
+
+    return done.returncode == 0, detail
 
 
 def first_renders(generated: Path, run: Callable[[str], None] = _run) -> list[str]:
@@ -140,8 +163,13 @@ def _render(generated: Path = GENERATED_DIR) -> None:
     first_renders(generated)
     _assess(generated)
     _boot_check(generated)
+    now = datetime.now(timezone.utc).isoformat()
     for module in RENDERS:
-        _run(module)
+        if module in self_monitoring.WATCHED:
+            ok, detail = _run_watched(module)
+            self_monitoring.record(module, ok, detail, now, generated / "self-monitoring.json")
+        else:
+            _run(module)
 
 
 def _compact(generated: Path) -> None:

@@ -1,0 +1,30 @@
+# "Self-monitoring" screen and the cartouche's indicator (CADRAGE
+# 2026-11-29, auto-detection-pannes-pipeline-rendu, point 7).
+
+title: "AIStack — Self-monitoring"
+heading: "Render pipeline self-monitoring"
+meta: "Whether AIStack is still producing its own pages — the console and the Health Cockpit — written by the vigil on every pass, independently of everything else. Read-only: nothing here restarts a render."
+module:
+  console_render: "Console"
+  health_render: "Health Cockpit"
+status:
+  ok: "up to date"
+  failing: "failing"
+since: "Since"
+detail:
+  heading: "Last captured detail"
+  none: "No detail captured."
+badge:
+  ok: "Self-monitoring — nothing to report"
+  ok_title: "The console and the Health Cockpit are regenerating normally on every pass of the vigil."
+  failing: "Self-monitoring — failing"
+  failing_title: "At least one render (console or Health Cockpit) has stopped producing a page: open self-monitoring for the detail."
+ai:
+  ask: "Ask the AI"
+  ask_tooltip: "Asks the internal AI engine why this render is failing and what it suggests."
+  pending: "The AI is still thinking, it can take a few minutes…"
+  check_before: "The AI's answer, unverified: re-read it before acting on it."
+  label:
+    reason: "Why"
+    explain: "In plain terms"
+    recommend: "What you could do"

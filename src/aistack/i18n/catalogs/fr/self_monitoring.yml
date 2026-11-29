@@ -1,0 +1,30 @@
+# Écran « Auto-surveillance » et indicateur du cartouche (CADRAGE
+# 2026-11-29, auto-detection-pannes-pipeline-rendu, point 7).
+
+title: "AIStack — Auto-surveillance"
+heading: "Auto-surveillance du rendu"
+meta: "Si AIStack produit encore ses propres pages — la console et le Cockpit Santé — écrit par la vigile à chaque passage, indépendamment du reste. Lecture seule : rien ici ne relance un rendu."
+module:
+  console_render: "Console"
+  health_render: "Cockpit Santé"
+status:
+  ok: "à jour"
+  failing: "en échec"
+since: "Depuis"
+detail:
+  heading: "Dernier détail capté"
+  none: "Aucun détail capté."
+badge:
+  ok: "Auto-surveillance — rien à signaler"
+  ok_title: "La console et le Cockpit Santé se régénèrent normalement à chaque passage de la vigile."
+  failing: "Auto-surveillance — en échec"
+  failing_title: "Au moins un rendu (console ou Cockpit Santé) ne produit plus de page : ouvrir l'auto-surveillance pour le détail."
+ai:
+  ask: "Demander à l'IA"
+  ask_tooltip: "Demande au moteur IA interne pourquoi ce rendu échoue et ce qu'il propose."
+  pending: "L'IA réfléchit encore, ça peut prendre quelques minutes…"
+  check_before: "Réponse de l'IA, non vérifiée : à relire avant d'agir."
+  label:
+    reason: "Pourquoi"
+    explain: "En clair"
+    recommend: "Ce que tu pourrais faire"

@@ -31,6 +31,7 @@ from aistack.ai_runtime.call_journal import (
     BOOT_CHECK_DETAIL,
     PORTAL_CHAT,
     SECURITY_PAGE,
+    SELF_MONITORING_DETAIL,
     SIMPLE_CONSOLE,
     TROUBLESHOOTING,
     journaled,
@@ -65,6 +66,7 @@ from aistack.web import health
 from aistack.web import notifications
 from aistack.web import pending as pending_screen
 from aistack.web import boot_check as boot_check_screen
+from aistack.web import self_monitoring as self_monitoring_screen
 from aistack.web import ai_engines as ai_engines_screen
 from aistack.web import footprint as footprint_screen
 from aistack.web import linux_services as linux_services_screen
@@ -151,6 +153,7 @@ def create_app(
     portal_destination: Callable[[], Any] | None = None,
     ask_simple_console: AskAI | None = None,
     ask_boot_check_detail: AskAI | None = None,
+    ask_self_monitoring: AskAI | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="AIStack",
@@ -221,6 +224,13 @@ def create_app(
         ask_boot_check_detail or partial(ask_managed, BOOT_CHECK_DETAIL), BOOT_CHECK_DETAIL, journal
     )
     app.state.boot_check_sessions = {}
+    # /self-monitoring/'s "Demander à l'IA" button (CADRAGE 2026-11-29, point 7):
+    # internal_only in ai_policy.yml, like boot_check.detail — AIStack's own
+    # render pipeline watching itself, never anything typed.
+    app.state.ask_self_monitoring = journaled(
+        ask_self_monitoring or partial(ask_managed, SELF_MONITORING_DETAIL), SELF_MONITORING_DETAIL, journal
+    )
+    app.state.self_monitoring_sessions = {}
     # The CPU findings last listed: a reading is an instant, so the one
     # clicked may be gone a second later.
     app.state.troubleshooting_listed = {}
@@ -295,6 +305,8 @@ def create_app(
     include(app, pending_screen.router)
     include(app, boot_check_screen.router, boot_check_screen.PREFIX)
     include(app, boot_check_screen.state_router)
+    include(app, self_monitoring_screen.router, self_monitoring_screen.PREFIX)
+    include(app, self_monitoring_screen.state_router)
 
     @app.middleware("http")
     async def _who_is_signed_in(request: Request, call_next: Any) -> Response:
@@ -351,7 +363,7 @@ def _with_notices(request: Request, body: bytes) -> bytes:
     if end < 0:
         return body
     # The cards' badges, on both listeners.
-    added = pending_screen.SNIPPET + boot_check_screen.SNIPPET
+    added = pending_screen.SNIPPET + boot_check_screen.SNIPPET + self_monitoring_screen.SNIPPET
     if arrival_port(request) == listeners.lan_port:
         language = page_language(
             request.query_params.get(LANGUAGE_PARAMETER),

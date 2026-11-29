@@ -53,6 +53,8 @@ ANYONE = {
     "/pending",
     # The strip's start-up indicator (ADR-0032 B3): `{}` without a session.
     "/boot-state",
+    # The strip's self-monitoring indicator (CADRAGE 2026-11-29, point 7): `{}` without a session.
+    "/self-monitoring/state",
     # The installation assistant (ADR-0023 § 5): its installation token
     # answers for it, on the LAN only — tests/unit/web/test_setup_wizard.py.
     "/setup/open",

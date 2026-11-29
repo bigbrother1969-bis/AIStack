@@ -212,3 +212,10 @@ def test_the_message_has_a_line_in_french_too() -> None:
     line = fr("notify.event.declaration_invalid", name="hosts.yml", error="x", copy="y")
 
     assert "hosts.yml" in line and "Déclaration" in line
+
+
+def test_the_quality_loop_runs_every_pass() -> None:
+    """CADRAGE 2026-11-29, boucle-qualite-reponses-ia, decision 3: automatic
+    every pass, through the same `RENDERS` mechanism as the other renders."""
+
+    assert "aistack.cli.ai_quality_loop" in vigil.RENDERS

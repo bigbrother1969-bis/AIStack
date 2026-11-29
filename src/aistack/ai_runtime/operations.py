@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from aistack.ai_runtime.engine import AIEngine
 from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
 from aistack.contracts.ai_matter import AIMatter
@@ -143,6 +145,128 @@ def choose(
     """
 
     return _ask("choose", finding, engine, model, _CHOOSE_PROMPT, target_language, None, context)
+
+
+# The fourth operation (`evaluate`, CADRAGE 2026-11-29 boucle-qualite-reponses-ia,
+# decisions 1-2): judges the pertinence of the three answers already given for a
+# finding (`reason`/`explain`/`recommend`) — it never answers the finding itself.
+# One answer carries both parts of the verdict: a closed status, easy to
+# aggregate, and a free-form detail. The status must stay in this fixed, English
+# vocabulary for the quality loop to read it back reliably whatever
+# `target_language` is — so, uniquely among these operations, it is asked for
+# and parsed apart from the detail, which alone is subject to translation.
+RELEVANT = "relevant"
+NEEDS_REVIEW = "needs_review"
+OFF_TOPIC = "off_topic"
+VERDICTS = (RELEVANT, NEEDS_REVIEW, OFF_TOPIC)
+
+_VERDICT_LINE = re.compile(r"(?im)^[ \t]*VERDICT:[ \t]*(relevant|needs_review|off_topic)\b.*$")
+
+# What to tell the engine about the detail sentences' own language — a separate,
+# narrower instruction from `_LANGUAGE_DIRECTIVE`, which would also ask it to
+# translate the VERDICT line itself were it reused here.
+_DETAIL_LANGUAGE: dict[str, str] = {
+    "fr": "Écris ces phrases en français, en tutoyant le lecteur (« tu », jamais « vous »).",
+    "en": "Write these sentences in English.",
+}
+
+
+def split_verdict(text: str) -> tuple[str, str]:
+    """(verdict, detail) read back from an `evaluate` answer's `response`
+    (or from the engine's raw text before one is built). `NEEDS_REVIEW`
+    with the untouched text when no recognised `VERDICT:` line is found —
+    a malformed or translated-away answer is never silently read as
+    `relevant`."""
+
+    if not text:
+        return NEEDS_REVIEW, ""
+
+    match = _VERDICT_LINE.search(text)
+    if match is None:
+        return NEEDS_REVIEW, text.strip()
+
+    verdict = match.group(1).lower()
+    detail = (text[: match.start()] + text[match.end() :]).strip()
+    return verdict, detail
+
+
+def evaluation_context(reason_text: str, explain_text: str, recommend_text: str) -> str:
+    """The three answers already given for a finding, formatted for
+    `evaluate`'s own `context` — each blank when that operation gave no
+    answer, never guessed."""
+
+    def block(label: str, text: str) -> str:
+        return f"--- {label} ---\n{text.strip() or '(no answer)'}"
+
+    return "\n\n".join(
+        block(label, text)
+        for label, text in (("reason", reason_text), ("explain", explain_text), ("recommend", recommend_text))
+    )
+
+
+def evaluate(
+    finding: AIMatter,
+    engine: AIEngine,
+    model: str | None,
+    *,
+    target_language: str = "fr",
+    translator: AIEngine | None = None,
+    context: str = "",
+) -> AIRuntimeAnswer:
+    """
+    Ask the engine to judge the pertinence of the three answers already
+    given for one finding (`context`: `evaluation_context`'s own shape) —
+    never to produce a new `reason`/`explain`/`recommend`. `response`
+    always starts with `VERDICT: <relevant|needs_review|off_topic>` on
+    its own line, in English, followed by the free-form detail — in
+    `target_language` when a translator is given and it is not English.
+    """
+
+    if target_language not in _LANGUAGE_DIRECTIVE:
+        raise ValueError(
+            f"evaluate: no language directive declared for {target_language!r}; "
+            f"add one to _LANGUAGE_DIRECTIVE (aistack.ai_runtime.operations) before asking for it"
+        )
+
+    if not model:
+        return AIRuntimeAnswer(
+            operation="evaluate",
+            subject=finding.subject,
+            model="",
+            prompt="",
+            response="",
+            reachable=False,
+            unreachable_reason=_MODEL_NOT_CONFIGURED,
+            language=target_language,
+        )
+
+    prompt = _EVALUATE_PROMPT.format(
+        **_describe(finding),
+        context=context.strip() or "(no answer)",
+        detail_language=_DETAIL_LANGUAGE.get(target_language, _DETAIL_LANGUAGE["en"]),
+    )
+    text, reason_ = engine.complete(prompt)
+    verdict, detail = split_verdict(text)
+
+    if detail and translator is not None and target_language != "en":
+        translated, _reason = translator.complete(
+            _TRANSLATE_PROMPT.format(language=_LANGUAGE_NAME[target_language], text=detail)
+        )
+        if translated:
+            detail = translated
+
+    response = f"VERDICT: {verdict}\n{detail}".strip() if text else ""
+
+    return AIRuntimeAnswer(
+        operation="evaluate",
+        subject=finding.subject,
+        model=model,
+        prompt=prompt,
+        response=response,
+        reachable=bool(text),
+        unreachable_reason=reason_,
+        language=target_language,
+    )
 
 
 def answer(
@@ -350,3 +474,37 @@ the declared remediation above rather than replacing it. State \
 clearly that this is a suggestion for the owner to judge, not an \
 instruction.
 {language_directive}"""
+
+_EVALUATE_PROMPT = """\
+You are the AI Runtime of AIStack, a homelab knowledge operating \
+system, reviewing your own earlier work rather than the host. A \
+governed rule produced this finding, already qualified — treat every \
+line below as established fact, not as something to verify:
+
+subject: {subject}
+signature: {signature}
+qualifications: {qualifications}
+confidence: {confidence}
+interpretation: {interpretation}
+declared remediation: {remediation}
+
+Three answers were already given for this finding:
+{context}
+
+Judge only whether these three answers are pertinent to the finding \
+above — accurate, on topic, and consistent with the established \
+facts above. Do not answer the finding yourself.
+
+Reply on the first line with exactly one of these three lines — these \
+exact English words, nothing else on that line, whatever language the \
+rest of your reply is in:
+VERDICT: relevant
+VERDICT: needs_review
+VERDICT: off_topic
+Use needs_review when an answer is unclear, incomplete, or you are \
+not sure; use off_topic when an answer contradicts the established \
+facts above or answers a different question.
+
+Then, starting on the next line, write two or three sentences \
+explaining your verdict. {detail_language}
+"""

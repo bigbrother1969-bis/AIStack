@@ -7,6 +7,7 @@ registry; `registrations.yml` names the Tasks it registers.
 """
 
 from aistack.tasks.ai_compare import AiCompareTask
+from aistack.tasks.ai_quality_loop import AiQualityLoopTask
 from aistack.tasks.ai_reason import AiReasonTask
 from aistack.tasks.architecture_render import ArchitectureRenderTask
 from aistack.tasks.boot_check import BootCheckTask
@@ -23,6 +24,7 @@ from aistack.tasks.timemachine_rebuild import TimeMachineRebuildTask
 
 __all__ = [
     "AiCompareTask",
+    "AiQualityLoopTask",
     "AiReasonTask",
     "ArchitectureRenderTask",
     "BootCheckTask",

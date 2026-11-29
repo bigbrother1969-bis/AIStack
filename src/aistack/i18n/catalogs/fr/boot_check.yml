@@ -120,6 +120,8 @@ quality:
   explained: "Explications : chaque anomalie a la sienne."
   took: "Dernier passage : {seconds} s, attente du moteur comprise."
   took_unknown: "Dernier passage : durée non mesurée."
+  pertinence: "Pertinence des réponses : {relevant} sur {judged} jugées pertinentes ({rate} %)."
+  pertinence_none: "Pertinence des réponses : aucune encore jugée."
   hint: "Ceci mesure AIStack lui-même, jamais ton hôte : cela ne change aucun verdict."
 phrase:
   failed_units_some: "{n} unité(s) en échec"

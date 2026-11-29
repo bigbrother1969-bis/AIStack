@@ -46,6 +46,11 @@ SIMPLE_CONSOLE = "simple_console"
 # anomaly, `internal_only` in `ai_policy.yml` — the facts of a start stay on
 # the machines, like `BOOT_CHECKS` (the choice of extra controls) already is.
 BOOT_CHECK_DETAIL = "boot_check.detail"
+# The quality loop (CADRAGE 2026-11-29, boucle-qualite-reponses-ia): the
+# vigil's own automatic `evaluate` calls, and the redéclenchement rounds
+# they trigger — one caller for the whole loop, `internal_only` in
+# `ai_policy.yml` like every other unattended, vigil-driven call.
+AI_QUALITY_LOOP = "ai_quality.loop"
 
 
 @dataclass(frozen=True)

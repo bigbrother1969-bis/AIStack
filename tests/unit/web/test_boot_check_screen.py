@@ -317,3 +317,42 @@ def test_the_page_says_how_aistack_itself_is_doing_and_never_a_rate_from_a_few_c
 
     assert "4 answer(s) out of 5 call(s) in 7 days; median duration 80.0 s, the longest 100.0 s" in page
     assert "1 anomaly(ies) without an answer from the engine" in page and "Last pass: 95.5 s" in page
+
+
+def test_the_page_shows_no_pertinence_judged_yet_with_an_empty_reasoning_history(tmp_path: Path) -> None:
+    write(tmp_path, "warning")
+
+    page = signed_in(client(tmp_path)).get("/boot-check/?lang=en").text
+
+    assert "Pertinence of the answers: none judged yet." in page
+
+
+def test_the_page_says_the_pertinence_rate_once_rounds_are_judged(tmp_path: Path) -> None:
+    from aistack.ai_runtime.reasoning_history import attach_evaluation, record_ai_reasoning
+    from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
+    from aistack.contracts.resource_reading import ContainerCpuReading
+    from aistack.contracts.runtime_finding import CitedReading, RuntimeFinding
+
+    write(tmp_path, "warning")
+
+    def finding(subject: str) -> RuntimeFinding:
+        return RuntimeFinding(
+            subject=subject, signature="OPS-0001/S-003", interpretation="…", remediation="…", confidence="high",
+            grounding="…", evidence=(CitedReading(provider="docker", reading=ContainerCpuReading(container=subject, cpu_percent=1.0)),),
+        )
+
+    def answers(subject: str) -> tuple[AIRuntimeAnswer, ...]:
+        return tuple(
+            AIRuntimeAnswer(operation=operation, subject=subject, model="m", prompt="p", response="r", reachable=True)
+            for operation in ("reason", "explain", "recommend")
+        )
+
+    output_dir = tmp_path / "ai-reasoning"
+    record_ai_reasoning(finding("booklore_db"), answers("booklore_db"), output_dir=output_dir)
+    record_ai_reasoning(finding("frigate"), answers("frigate"), output_dir=output_dir)
+    attach_evaluation("booklore_db", {"verdict": "relevant", "detail": "", "reachable": True}, output_dir)
+    attach_evaluation("frigate", {"verdict": "off_topic", "detail": "", "reachable": True}, output_dir)
+
+    page = signed_in(client(tmp_path)).get("/boot-check/?lang=en").text
+
+    assert "Pertinence of the answers: 1 of 2 judged relevant (50%)." in page

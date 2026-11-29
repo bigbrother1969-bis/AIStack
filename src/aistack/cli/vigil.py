@@ -51,7 +51,16 @@ INSTANCE_CONFIG = configured(Path(__file__).resolve().parents[1] / "instance" / 
 ARRIVALS = configured(Path(__file__).resolve().parents[1] / "arrivals" / "definitions" / "arrivals.yml")
 BOOT_CHECKS = configured(Path(__file__).resolve().parents[1] / "boot_checks" / "definitions" / "boot_checks.yml")
 SECURITY = configured(Path(__file__).resolve().parents[1] / "security" / "definitions" / "security.yml")
-RENDERS = ("aistack.cli.health_render", "aistack.cli.console_render", "aistack.cli.declarations_observe")
+RENDERS = (
+    "aistack.cli.health_render",
+    "aistack.cli.console_render",
+    "aistack.cli.declarations_observe",
+    # The quality loop (CADRAGE 2026-11-29): judges every subject's pending
+    # reasoning-history round and retries the ones found wanting. Pure
+    # logic over `reports/generated/ai-reasoning/` — nothing else in
+    # `_render` depends on it, so its own order among the others does not matter.
+    "aistack.cli.ai_quality_loop",
+)
 
 
 # Rendered once, when missing: on a new installation nothing else renders

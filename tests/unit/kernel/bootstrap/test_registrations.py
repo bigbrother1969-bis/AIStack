@@ -159,6 +159,7 @@ def test_what_the_kernel_registered_before_the_file_existed_is_still_registered(
         "network_docker.discover": "NetworkDockerDiscoverTask",
         "linux_services.discover": "LinuxServicesDiscoverTask",
         "ai.compare": "AiCompareTask",
+        "ai_quality.loop": "AiQualityLoopTask",
         "ai.reason": "AiReasonTask",
         "declarations.observe": "DeclarationsObserveTask",
         "knowledge.integrity": "KnowledgeIntegrityTask",

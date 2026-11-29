@@ -32,7 +32,8 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from aistack.ai_runtime import call_journal
-from aistack.ai_runtime.reasoning_history import record_ai_reasoning
+from aistack.ai_runtime.operations import RELEVANT
+from aistack.ai_runtime.reasoning_history import pertinence_counts, record_ai_reasoning
 from aistack.boot_checks.load import load_boot_checks_yaml
 from aistack.boot_checks.phrases import say
 from aistack.boot_checks.quality import read_quality, unexplained
@@ -272,6 +273,14 @@ def _quality(t: Translator, generated_dir: Path, verdict: Verdict | None, now: d
 
     took = verdict.took if verdict is not None else None
     lines.append(t("boot_check.quality.took", seconds=took) if took is not None else t("boot_check.quality.took_unknown"))
+
+    counts = pertinence_counts(generated_dir / "ai-reasoning")
+    judged = sum(counts.values())
+    if judged:
+        rate = round(100 * counts[RELEVANT] / judged)
+        lines.append(t("boot_check.quality.pertinence", relevant=counts[RELEVANT], judged=judged, rate=rate))
+    else:
+        lines.append(t("boot_check.quality.pertinence_none"))
 
     return lines
 

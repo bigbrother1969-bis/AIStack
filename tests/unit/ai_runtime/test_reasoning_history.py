@@ -24,6 +24,9 @@ from pathlib import Path
 
 from aistack.ai_runtime.reasoning_history import (
     DEFAULT_OUTPUT_DIR,
+    all_latest,
+    attach_evaluation,
+    pertinence_counts,
     record_ai_reasoning,
     reasoning_history_path,
     serialize_ai_reasoning,
@@ -226,3 +229,113 @@ def test_a_path_subject_is_written_inside_the_output_dir(tmp_path: Path):
         "/media/BACKUP/nextcloud"
     )
     assert [path for path in tmp_path.rglob("*") if output_dir not in path.parents and path != output_dir] == []
+
+
+# --------------------------------------------------------------------
+# attempt / evaluation — the quality loop's own fields
+# (CADRAGE 2026-11-29, boucle-qualite-reponses-ia)
+# --------------------------------------------------------------------
+
+
+def test_a_fresh_round_defaults_to_attempt_one_and_no_evaluation():
+    serialized = serialize_ai_reasoning(_finding(), _answers(), version=_VERSION, provenance=_PROVENANCE)
+
+    assert serialized["attempt"] == 1
+    assert serialized["evaluation"] is None
+
+
+def test_record_ai_reasoning_carries_the_attempt_and_evaluation_through(tmp_path: Path):
+    written = record_ai_reasoning(
+        _finding(), _answers(), output_dir=tmp_path, attempt=2, evaluation={"verdict": "relevant"}
+    )
+
+    content = json.loads(written.read_text(encoding="utf-8"))
+    assert content["attempt"] == 2
+    assert content["evaluation"] == {"verdict": "relevant"}
+
+
+# --------------------------------------------------------------------
+# all_latest
+# --------------------------------------------------------------------
+
+
+def test_all_latest_is_empty_for_a_directory_that_does_not_exist(tmp_path: Path):
+    assert all_latest(tmp_path / "absent") == []
+
+
+def test_all_latest_reads_every_subject_s_current_round(tmp_path: Path):
+    record_ai_reasoning(_finding(subject="booklore_db"), _answers(), output_dir=tmp_path)
+    record_ai_reasoning(_finding(subject="frigate"), _answers(), output_dir=tmp_path)
+
+    subjects = {entry["finding"]["subject"] for entry in all_latest(tmp_path)}
+    assert subjects == {"booklore_db", "frigate"}
+
+
+def test_all_latest_never_descends_into_the_history_subdirectory(tmp_path: Path):
+    record_ai_reasoning(_finding(), _answers(), output_dir=tmp_path)
+    record_ai_reasoning(_finding(), _answers(), output_dir=tmp_path)  # a second round, kept in history/
+
+    assert len(all_latest(tmp_path)) == 1
+
+
+def test_all_latest_skips_a_file_that_cannot_be_parsed(tmp_path: Path):
+    record_ai_reasoning(_finding(subject="booklore_db"), _answers(), output_dir=tmp_path)
+    (tmp_path / "damaged.json").write_text("{not json", encoding="utf-8")
+
+    subjects = {entry["finding"]["subject"] for entry in all_latest(tmp_path)}
+    assert subjects == {"booklore_db"}
+
+
+# --------------------------------------------------------------------
+# attach_evaluation
+# --------------------------------------------------------------------
+
+
+def test_attach_evaluation_annotates_the_existing_round_in_place(tmp_path: Path):
+    record_ai_reasoning(_finding(), _answers(), output_dir=tmp_path)
+
+    attach_evaluation("booklore_db", {"verdict": "relevant", "detail": "fine", "reachable": True}, tmp_path)
+
+    content = json.loads((tmp_path / "booklore_db.json").read_text(encoding="utf-8"))
+    assert content["evaluation"] == {"verdict": "relevant", "detail": "fine", "reachable": True}
+    assert content["version"] == {"subject": "booklore_db", "sequence": 1}  # no new round written
+
+
+def test_attach_evaluation_writes_no_new_history_version(tmp_path: Path):
+    record_ai_reasoning(_finding(), _answers(), output_dir=tmp_path)
+
+    attach_evaluation("booklore_db", {"verdict": "relevant"}, tmp_path)
+
+    assert len(list((tmp_path / "history" / "booklore_db").glob("*.json"))) == 1
+
+
+def test_attach_evaluation_on_a_subject_with_no_round_does_nothing(tmp_path: Path):
+    assert attach_evaluation("nobody_here", {"verdict": "relevant"}, tmp_path) is None
+    assert not (tmp_path / "nobody_here.json").exists()
+
+
+# --------------------------------------------------------------------
+# pertinence_counts
+# --------------------------------------------------------------------
+
+
+def test_pertinence_counts_is_all_zero_with_nothing_judged(tmp_path: Path):
+    record_ai_reasoning(_finding(), _answers(), output_dir=tmp_path)
+
+    assert pertinence_counts(tmp_path) == {"relevant": 0, "needs_review": 0, "off_topic": 0}
+
+
+def test_pertinence_counts_tallies_judged_subjects_by_verdict(tmp_path: Path):
+    record_ai_reasoning(_finding(subject="booklore_db"), _answers(), output_dir=tmp_path)
+    record_ai_reasoning(_finding(subject="frigate"), _answers(), output_dir=tmp_path)
+    attach_evaluation("booklore_db", {"verdict": "relevant", "reachable": True}, tmp_path)
+    attach_evaluation("frigate", {"verdict": "off_topic", "reachable": True}, tmp_path)
+
+    assert pertinence_counts(tmp_path) == {"relevant": 1, "needs_review": 0, "off_topic": 1}
+
+
+def test_pertinence_counts_excludes_an_unreachable_evaluation_result(tmp_path: Path):
+    record_ai_reasoning(_finding(), _answers(), output_dir=tmp_path)
+    attach_evaluation("booklore_db", {"verdict": "relevant", "reachable": False}, tmp_path)
+
+    assert pertinence_counts(tmp_path) == {"relevant": 0, "needs_review": 0, "off_topic": 0}

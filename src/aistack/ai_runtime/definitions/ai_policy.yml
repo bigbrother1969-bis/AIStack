@@ -20,6 +20,9 @@
 #                     of AIStack's own findings (security, backups, disk space), never anything typed
 #   boot_check.detail the "Demander à l'IA" button of /boot-check/, one per control in anomaly (CN7);
 #                     the facts of a start stay on your machines, like `boot_checks` already is
+#   ai_quality.loop   the quality loop (CADRAGE 2026-11-29): the vigil's own automatic judgement of
+#                     the pertinence of an earlier answer, and the redéclenchement it may trigger;
+#                     no owner is watching, so it stays internal like `boot_checks`
 #
 # An engine is internal when it runs on a loopback or private (LAN) address,
 # or on a host name listed in `internal_hosts`; Gemini is always external.
@@ -35,6 +38,7 @@ callers:
   portal.chat: external_allowed
   simple_console: external_allowed
   boot_check.detail: internal_only
+  ai_quality.loop: internal_only
 
 internal_hosts: []
 
@@ -59,6 +63,7 @@ kinds:
   recommend: recommendation
   choose: diagnosis
   ask: question
+  evaluate: diagnosis
 
 preferences:
   diagnosis:

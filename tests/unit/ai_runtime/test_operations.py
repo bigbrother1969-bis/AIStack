@@ -2,7 +2,17 @@ from __future__ import annotations
 
 import pytest
 
-from aistack.ai_runtime.operations import explain, reason, recommend
+from aistack.ai_runtime.operations import (
+    NEEDS_REVIEW,
+    OFF_TOPIC,
+    RELEVANT,
+    evaluate,
+    evaluation_context,
+    explain,
+    reason,
+    recommend,
+    split_verdict,
+)
 from aistack.contracts.resource_reading import ContainerCpuReading
 from aistack.contracts.runtime_finding import CitedReading, RuntimeFinding
 
@@ -208,3 +218,129 @@ def test_a_translator_is_never_asked_when_the_engine_gave_no_text():
 
     assert answer.reachable is False
     assert translator.prompts == []
+
+
+# --------------------------------------------------------------------
+# split_verdict — reading a `VERDICT:` line back out of free text
+# --------------------------------------------------------------------
+
+
+def test_split_verdict_reads_the_verdict_line_and_the_rest_as_detail():
+    verdict, detail = split_verdict("VERDICT: relevant\nIt matches the facts.")
+
+    assert verdict == RELEVANT
+    assert detail == "It matches the facts."
+
+
+def test_split_verdict_is_case_insensitive_and_tolerates_surrounding_text():
+    verdict, detail = split_verdict("Here we go.\nVERDICT: off_topic\nThis answers a different finding.")
+
+    assert verdict == OFF_TOPIC
+    assert "different finding" in detail
+    assert "VERDICT" not in detail
+
+
+def test_split_verdict_defaults_to_needs_review_on_no_recognised_line():
+    verdict, detail = split_verdict("I am not sure what to make of this.")
+
+    assert verdict == NEEDS_REVIEW
+    assert detail == "I am not sure what to make of this."
+
+
+def test_split_verdict_of_empty_text_is_needs_review_with_no_detail():
+    assert split_verdict("") == (NEEDS_REVIEW, "")
+
+
+# --------------------------------------------------------------------
+# evaluation_context — the three prior answers, formatted for `evaluate`
+# --------------------------------------------------------------------
+
+
+def test_evaluation_context_names_each_operation_and_carries_its_text():
+    context = evaluation_context("the reasoning", "the explanation", "the recommendation")
+
+    assert "reason" in context and "the reasoning" in context
+    assert "explain" in context and "the explanation" in context
+    assert "recommend" in context and "the recommendation" in context
+
+
+def test_evaluation_context_marks_a_blank_answer_rather_than_guessing_one():
+    context = evaluation_context("", "the explanation", "")
+
+    assert context.count("(no answer)") == 2
+    assert "the explanation" in context
+
+
+# --------------------------------------------------------------------
+# evaluate — the fourth operation, judging the other three
+# --------------------------------------------------------------------
+
+
+def test_evaluate_with_no_model_configured_never_calls_the_engine():
+    engine = FakeEngine(text="should never be seen")
+
+    answer = evaluate(_finding(), engine, None, context="--- reason ---\nsomething")
+
+    assert answer.operation == "evaluate"
+    assert answer.reachable is False
+    assert "no model is configured" in answer.unreachable_reason
+    assert engine.prompts == []
+
+
+def test_evaluate_parses_the_verdict_and_keeps_the_detail_in_the_response():
+    engine = FakeEngine(text="VERDICT: relevant\nThe three answers agree with the facts.")
+
+    answer = evaluate(_finding(), engine, "llama3.1:8b", context="--- reason ---\nsomething")
+
+    assert answer.reachable is True
+    assert answer.response.splitlines()[0] == "VERDICT: relevant"
+    assert "agree with the facts" in answer.response
+
+
+def test_evaluate_passes_the_context_into_the_prompt():
+    engine = FakeEngine(text="VERDICT: relevant\nFine.")
+
+    evaluate(_finding(), engine, "llama3.1:8b", context="--- reason ---\nspecific prior answer text")
+
+    assert "specific prior answer text" in engine.prompts[0]
+
+
+def test_evaluate_never_answers_the_finding_itself():
+    engine = FakeEngine(text="VERDICT: relevant\nFine.")
+
+    evaluate(_finding(), engine, "llama3.1:8b", context="--- reason ---\nsomething")
+
+    assert "judge" in engine.prompts[0].lower()
+
+
+def test_evaluate_translates_the_detail_but_not_the_verdict_line():
+    engine = FakeEngine(text="VERDICT: needs_review\nThe reasoning is unclear.")
+    translator = FakeEngine(text="Le raisonnement n'est pas clair.")
+
+    answer = evaluate(
+        _finding(), engine, "llama3.1:8b",
+        target_language="fr", translator=translator,
+        context="--- reason ---\nsomething",
+    )
+
+    assert answer.response.splitlines()[0] == "VERDICT: needs_review"
+    assert "Le raisonnement n'est pas clair." in answer.response
+    assert "unclear" in translator.prompts[0]
+
+
+def test_evaluate_with_no_recognised_verdict_line_falls_back_to_needs_review():
+    engine = FakeEngine(text="I genuinely cannot tell.")
+
+    answer = evaluate(_finding(), engine, "llama3.1:8b", context="--- reason ---\nsomething")
+
+    verdict, _ = split_verdict(answer.response)
+    assert verdict == NEEDS_REVIEW
+
+
+def test_evaluate_with_an_unreachable_engine_gives_an_empty_response():
+    engine = FakeEngine(text="", reason_="Ollama down")
+
+    answer = evaluate(_finding(), engine, "llama3.1:8b", context="--- reason ---\nsomething")
+
+    assert answer.reachable is False
+    assert answer.response == ""

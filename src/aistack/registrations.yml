@@ -61,6 +61,8 @@ tasks:
     factory: aistack.tasks:LinuxServicesDiscoverTask
   - id: ai.compare
     factory: aistack.tasks:AiCompareTask
+  - id: ai_quality.loop
+    factory: aistack.tasks:AiQualityLoopTask
   - id: ai.reason
     factory: aistack.tasks:AiReasonTask
     all_providers: true

@@ -29,6 +29,13 @@
     .lang-switch .flag { width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px #dde4ed; opacity: .55; }
     .lang-switch a:hover .flag { opacity: 1; }
     .lang-switch .lang-current .flag { opacity: 1; box-shadow: 0 0 0 2px #16335c; }
+    .ai-ask button { font-size: .8rem; padding: .25rem .6rem; border-radius: 6px; border: 1px solid #1f6feb; background: #eef4ff; color: #1f6feb; cursor: pointer; }
+    .ai-pending { color: #9CA3AF; font-style: italic; margin: .4rem 0 0; }
+    .ai-opinion { margin: .4rem 0 0; }
+    .ai-opinion h4 { font-size: .78rem; margin: 0 0 .1rem; color: #374151; }
+    .ai-opinion p { margin: 0; color: #1F2937; white-space: pre-wrap; }
+    .ai-unreachable { color: #8a1c1c; }
+    .ai-check-before { color: #7d4e00; font-size: .8rem; margin: .4rem 0 0; }
   </style>
 </head>
 <body>
@@ -91,7 +98,30 @@
         <tr>
           <td>{{ row.label }}{% if row.extra %} <span class="meta">({{ t('boot_check.controls.extra') }})</span>{% endif %}</td>
           <td><span class="badge {{ row.status }}">{{ row.status_label }}</span></td>
-          <td>{{ row.summary }}{% if row.since %} <span class="meta">{{ t('boot_check.history.since', since=row.since) }}</span>{% endif %}{% if row.details %}<ul class="names">{% for name in row.details %}<li><code>{{ name }}</code></li>{% endfor %}</ul>{% endif %}{% if row.explanation %}<p class="meta" style="white-space: pre-line"><strong>{{ t('boot_check.explanation.label') }}</strong> {{ row.explanation }}{% for line in row.basis %}<br><small>{{ line }}</small>{% endfor %}</p>{% endif %}</td>
+          <td>{{ row.summary }}{% if row.since %} <span class="meta">{{ t('boot_check.history.since', since=row.since) }}</span>{% endif %}{% if row.details %}<ul class="names">{% for name in row.details %}<li><code>{{ name }}</code></li>{% endfor %}</ul>{% endif %}{% if row.explanation %}<p class="meta" style="white-space: pre-line"><strong>{{ t('boot_check.explanation.label') }}</strong> {{ row.explanation }}{% for line in row.basis %}<br><small>{{ line }}</small>{% endfor %}</p>{% endif %}
+            {% if row.ai is not none %}
+            <div class="ai-ask">
+              {% if not row.ai.asked %}
+              <form method="post" action="{{ base }}/ask/{{ row.control | urlencode }}"><!--aistack:csrf-->
+                <input type="hidden" name="host" value="{{ section.host or '' }}">
+                <button type="submit" title="{{ t('boot_check.ai.ask_tooltip') }}">{{ t('boot_check.ai.ask') }}</button>
+              </form>
+              {% endif %}
+              {% if row.ai.pending %}<p class="ai-pending">{{ t('boot_check.ai.pending') }}</p>{% endif %}
+              {% for opinion in row.ai.opinions %}
+              <div class="ai-opinion">
+                <h4>{{ opinion.label }}</h4>
+                {% if opinion.answer.reachable %}
+                <p>{{ opinion.answer.response }}</p>
+                {% else %}
+                <p class="ai-unreachable">{{ opinion.unreachable }}</p>
+                {% endif %}
+              </div>
+              {% endfor %}
+              {% if row.ai.asked %}<p class="ai-check-before">{{ t('boot_check.ai.check_before') }}</p>{% endif %}
+            </div>
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>

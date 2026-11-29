@@ -18,6 +18,8 @@
 #                     personal data stays inside whatever its class
 #   simple_console    the simplified console's "Demander à l'IA" button (CN4, ADR-0033); the matter is one
 #                     of AIStack's own findings (security, backups, disk space), never anything typed
+#   boot_check.detail the "Demander à l'IA" button of /boot-check/, one per control in anomaly (CN7);
+#                     the facts of a start stay on your machines, like `boot_checks` already is
 #
 # An engine is internal when it runs on a loopback or private (LAN) address,
 # or on a host name listed in `internal_hosts`; Gemini is always external.
@@ -32,6 +34,7 @@ callers:
   # whatever this class says (portal/definitions/personal_data.yml, ADR-0029 § 12). With none, it may go outside.
   portal.chat: external_allowed
   simple_console: external_allowed
+  boot_check.detail: internal_only
 
 internal_hosts: []
 

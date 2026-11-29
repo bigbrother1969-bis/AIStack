@@ -318,3 +318,12 @@ choice:
   no_reason: "no reason given"
 explanation:
   label: "The AI's explanation, not verified:"
+ai:
+  ask: "Ask the AI"
+  ask_tooltip: "Ask the internal AI engine why this control is in anomaly and what it suggests."
+  pending: "The AI is still thinking, this can take a few minutes…"
+  check_before: "The AI's answer, not verified: re-read it before acting on it."
+  label:
+    reason: "Why"
+    explain: "In plain words"
+    recommend: "What you could do"

@@ -42,6 +42,10 @@ BOOT_CHECKS = "boot_checks"
 # over one of the four gauges' worst finding, policy-routed like `portal.chat`
 # rather than pinned to the local engine like `security.page`.
 SIMPLE_CONSOLE = "simple_console"
+# `/boot-check/`'s "Demander à l'IA" button (CN7): one click per control in
+# anomaly, `internal_only` in `ai_policy.yml` — the facts of a start stay on
+# the machines, like `BOOT_CHECKS` (the choice of extra controls) already is.
+BOOT_CHECK_DETAIL = "boot_check.detail"
 
 
 @dataclass(frozen=True)

@@ -318,3 +318,12 @@ choice:
   no_reason: "sans raison donnée"
 explanation:
   label: "Explication de l'IA, non vérifiée :"
+ai:
+  ask: "Demander à l'IA"
+  ask_tooltip: "Demande au moteur IA interne pourquoi ce contrôle est en anomalie et ce qu'il propose."
+  pending: "L'IA réfléchit encore, ça peut prendre quelques minutes…"
+  check_before: "Réponse de l'IA, non vérifiée : à relire avant d'agir."
+  label:
+    reason: "Pourquoi"
+    explain: "En clair"
+    recommend: "Ce que tu pourrais faire"

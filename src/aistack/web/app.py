@@ -27,7 +27,14 @@ from aistack.priority.screen import Discover, discover_containers
 from aistack.kernel.bootstrap import create_kernel
 from aistack.selection.screen import SyncthingStatus, read_syncthing
 from aistack.troubleshooting.findings import CollectFindings, qualified_findings
-from aistack.ai_runtime.call_journal import PORTAL_CHAT, SECURITY_PAGE, SIMPLE_CONSOLE, TROUBLESHOOTING, journaled
+from aistack.ai_runtime.call_journal import (
+    BOOT_CHECK_DETAIL,
+    PORTAL_CHAT,
+    SECURITY_PAGE,
+    SIMPLE_CONSOLE,
+    TROUBLESHOOTING,
+    journaled,
+)
 from aistack.portal import chat as portal_chat
 from aistack.troubleshooting.guide import AskAI, ai_destination, ask_managed
 from aistack.timemachine.screen import ExpiringValue, live_network_tree
@@ -142,6 +149,7 @@ def create_app(
     ask_portal: AskAI | None = None,
     portal_destination: Callable[[], Any] | None = None,
     ask_simple_console: AskAI | None = None,
+    ask_boot_check_detail: AskAI | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="AIStack",
@@ -206,6 +214,12 @@ def create_app(
         ask_simple_console or partial(ask_managed, SIMPLE_CONSOLE), SIMPLE_CONSOLE, journal
     )
     app.state.simple_console_sessions = {}
+    # /boot-check/'s "Demander à l'IA" button (CN7): internal_only in ai_policy.yml — the
+    # facts of a start stay on the machines, like `boot_checks` already is.
+    app.state.ask_boot_check_detail = journaled(
+        ask_boot_check_detail or partial(ask_managed, BOOT_CHECK_DETAIL), BOOT_CHECK_DETAIL, journal
+    )
+    app.state.boot_check_sessions = {}
     # The CPU findings last listed: a reading is an instant, so the one
     # clicked may be gone a second later.
     app.state.troubleshooting_listed = {}

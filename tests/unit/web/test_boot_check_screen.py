@@ -5,14 +5,16 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from fastapi.testclient import TestClient
 
 from aistack.boot_checks.controls import Result
 from aistack.boot_checks.state import Explanation, Incident, Verdict, read_verdict, write_verdict
+from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
 from aistack.web.app import WebPaths, create_app
 from tests.unit.web.test_api_keys_settings import LANGUAGES, LISTENERS
-from tests.unit.web_signed_in import signed_in
+from tests.unit.web_signed_in import as_user, signed_in
 
 
 def client(tmp_path: Path, port: int = 8186) -> TestClient:
@@ -64,9 +66,15 @@ def test_the_page_lists_the_controls_the_names_and_the_incidents(tmp_path: Path)
     assert "not checked" in page and "--suggest" in page
 
 
-def test_the_page_without_a_verdict_says_so_and_is_lan_only(tmp_path: Path) -> None:
+def test_the_page_without_a_verdict_says_so_and_is_public_to_a_signed_in_session(tmp_path: Path) -> None:
+    """CN7: the page answers on both listeners now (`PUBLIC`), not `LAN_ONLY` any more —
+    it refuses only a request with no session, same as every other `SIGNED_IN_ONLY` page."""
+
     assert "No verdict yet" in signed_in(client(tmp_path)).get("/boot-check/?lang=en").text
-    assert client(tmp_path, port=8183).get("/boot-check/").status_code in (403, 404)
+    # The public port, no session: a sign-in redirect, not a refused/missing route.
+    assert client(tmp_path, port=8183).get("/boot-check/").status_code == 303
+    # The public port, signed in: the page answers exactly as on the LAN port.
+    assert "No verdict yet" in signed_in(client(tmp_path, port=8183)).get("/boot-check/?lang=en").text
 
 
 def test_the_script_is_added_for_a_signed_in_page_only(tmp_path: Path) -> None:
@@ -74,6 +82,101 @@ def test_the_script_is_added_for_a_signed_in_page_only(tmp_path: Path) -> None:
 
     assert "/boot-state" not in client(tmp_path).get("/console.html").text
     assert "/boot-state" in signed_in(client(tmp_path)).get("/console.html").text
+
+
+# --------------------------------------------------------------------
+# CN7 — the admin-only "Demander à l'IA" button, per control in anomaly.
+# --------------------------------------------------------------------
+
+
+class _Engine:
+    """Records what it is asked, without ever leaving the test (CN7, same shape as CN4's)."""
+
+    def __init__(self, reachable: bool = True) -> None:
+        self.reachable = reachable
+        self.asked: list[tuple[str, str]] = []
+
+    def ask(self, finding: Any, operation: str, language: str, context: str = "") -> AIRuntimeAnswer:
+        self.asked.append((operation, finding.subject))
+        return AIRuntimeAnswer(
+            operation=operation,
+            subject=finding.subject,
+            model="qwen-local",
+            prompt="p",
+            response=f"{operation} answer" if self.reachable else "",
+            reachable=self.reachable,
+            unreachable_reason="" if self.reachable else "Ollama did not answer within 60 seconds",
+            language=language,
+        )
+
+
+def ai_client(tmp_path: Path, engine: _Engine | None = None, port: int = 8186) -> tuple[TestClient, _Engine]:
+    engine = engine or _Engine()
+    app = create_app(
+        tmp_path,
+        LISTENERS,
+        LANGUAGES,
+        WebPaths(),
+        ask_boot_check_detail=engine.ask,
+        run_in_background=lambda job: job(),
+    )
+    return TestClient(app, base_url=f"http://testserver:{port}", follow_redirects=False), engine
+
+
+def test_an_admin_sees_the_ai_button_on_an_anomalous_control_not_on_a_skipped_one(tmp_path: Path) -> None:
+    write(tmp_path, "warning")
+    web, _ = ai_client(tmp_path)
+    page = signed_in(web).get("/boot-check/?lang=en").text
+
+    assert 'action="/boot-check/ask/containers"' in page
+    # "ups" is skipped (nothing declared): no button, nothing to diagnose.
+    assert 'action="/boot-check/ask/ups"' not in page
+    # "mounts" passes: no button either.
+    assert 'action="/boot-check/ask/mounts"' not in page
+
+
+def test_a_non_admin_never_sees_the_ai_button(tmp_path: Path) -> None:
+    write(tmp_path, "warning")
+    web, _ = ai_client(tmp_path)
+    page = as_user(web).get("/boot-check/?lang=en").text
+
+    assert "/ask/containers" not in page
+
+
+def test_an_admin_asking_the_ai_about_a_control_shows_its_three_opinions(tmp_path: Path) -> None:
+    write(tmp_path, "warning")
+    web, engine = ai_client(tmp_path)
+    web = signed_in(web)
+
+    reply = web.post("/boot-check/ask/containers", data={"host": ""})
+    assert reply.status_code == 303
+
+    body = web.get("/boot-check/?lang=en").text
+    assert [operation for operation, _ in engine.asked] == ["reason", "explain", "recommend"]
+    assert all(subject.startswith("boot_checks:") and subject.endswith(":containers") for _, subject in engine.asked)
+    assert "reason answer" in body and "explain answer" in body and "recommend answer" in body
+    # The three operation labels (a runtime-built catalog key, like `control`/`status`): all three exist.
+    assert "Why" in body and "In plain words" in body and "What you could do" in body
+    # Asked once: a second click while answered does nothing new.
+    assert web.post("/boot-check/ask/containers", data={"host": ""}).status_code == 303
+    assert len(engine.asked) == 3
+
+
+def test_a_non_admin_cannot_post_the_ask_route(tmp_path: Path) -> None:
+    write(tmp_path, "warning")
+    web, engine = ai_client(tmp_path)
+
+    assert as_user(web).post("/boot-check/ask/containers", data={"host": ""}).status_code == 403
+    assert engine.asked == []
+
+
+def test_asking_about_a_control_that_is_not_in_anomaly_does_nothing(tmp_path: Path) -> None:
+    write(tmp_path, "warning")  # "mounts" passes, not an anomaly
+    web, engine = ai_client(tmp_path)
+    web = signed_in(web)
+
+    assert web.post("/boot-check/ask/mounts", data={"host": ""}).status_code == 303
+    assert engine.asked == []
 
 
 def test_the_cartouche_has_the_static_label_that_links_to_the_page() -> None:

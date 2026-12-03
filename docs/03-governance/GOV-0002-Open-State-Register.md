@@ -7,11 +7,11 @@ artifact:
   domain: Governance
   criticality: C2
   confidence: Declared
-  version: 2.39
+  version: 2.40
   status: Draft
   owner: Foundation
   created: 2026-08-22
-  updated: 2026-11-18
+  updated: 2026-12-03
 
 relations:
   references:
@@ -204,7 +204,7 @@ None open. OS-088 and OS-095 are in *Resolved*.
 
 # Defects
 
-None open. OS-089, OS-094 and OS-096 are in *Resolved*.
+None open. OS-089, OS-094, OS-096 and OS-097 are in *Resolved*.
 
 ---
 
@@ -616,3 +616,29 @@ projection names no host (none of 65 absolute, none containing the generation
 directory) and the same documents copied elsewhere carry the same sources. What
 still said the condition: `ADR-0027` (§ 13) and `GHE-IN-AISTACK`, brought up to
 date; the 2.1.0 notes keep what was true on the day. No open entry is left.*
+
+#### GOV-0002/OS-097 — The publication chain does not clear a bundle left by a manual export
+
+**Nature** `defect` · **Opened** 2026-12-03 · **State** resolved 2026-12-03
+**Observed** preparing the 2.6.0 release notes, `python scripts/export_project_sources.py`
+was run manually, without `AISTACK_BUNDLE_OUTPUT_DIR`, to read the real
+knowledge-integrity stats (`ADR-0006`'s own entry point) — writing `context/bundles/`
+at the repository root, as designed. The next `pytest -q` in the same tree then
+failed on one unrelated test,
+`test_legacy_export_script_generates_bundle`, which asserts
+`not (root / "context").exists()` as a precondition of its own run: the
+directory a previous, unrelated command had left behind made a passing
+patch look like it broke something. `OPS-0002` §§ *Applying a change* and
+*Publishing the image* both call for the same stats this run was producing,
+and neither chain command removed what producing them leaves on disk.
+**Derivable** yes, once the fact above is read
+**Qualification** decided by the owner, 2026-12-03: add `rm -rf context`
+to both governed chains, immediately, rather than leave it to whoever
+happens to remember.
+*Closed 2026-12-03. `OPS-0002` § *Applying a change* now runs `rm -rf context`
+in both the workstation chain (after `git am`, before the test suite) and the
+publisher chain (after `git pull --ff-only`, before it): a bundle left by an
+earlier manual export is cleared before either chain's own `pytest -q` can
+trip on it. `context/bundles/` stays gitignored and nothing about
+`export_project_sources.py` itself changes — this is a chain precondition,
+not a defect in the script. No open entry is left.*

@@ -7,11 +7,11 @@ artifact:
   domain: Operations
   criticality: C2
   confidence: Declared
-  version: '2.0'
+  version: '2.1'
   status: Draft
   owner: Operations
   created: 2026-08-27
-  updated: 2026-11-18
+  updated: 2026-12-03
 
 relations:
   references:
@@ -57,6 +57,7 @@ test -z "$(git status --porcelain)" \
   && test "$(git rev-parse --abbrev-ref HEAD)" = main \
   && source scripts/dev-env.sh \
   && git am --3way <patch>... \
+  && rm -rf context \
   && ruff check src tests && mypy && pytest -q \
   && git push origin main
 ```
@@ -70,10 +71,20 @@ published, still as one chain:
 
 ```bash
 git pull --ff-only origin main \
+  && rm -rf context \
   && source scripts/dev-env.sh \
   && ruff check src tests && mypy && pytest -q \
   && ./scripts/sync_mirrors.sh
 ```
+
+`rm -rf context` is part of the chain, not an occasional cleanup: `context/`
+is where `scripts/export_project_sources.py` writes by default (`ADR-0006`),
+its own test (`test_legacy_export_script_generates_bundle`) asserts the
+directory does not exist once it runs, and nothing else in the chain removes
+it. A bundle generated manually at the repository root — to read the
+knowledge-integrity stats for a release's notes, say — leaves it behind, and
+the very next `pytest -q` fails on that one test for a reason that has
+nothing to do with whatever is actually being verified. `GOV-0002/OS-097`.
 
 A commit no machine has checked never reaches a mirror; the publisher's run
 is also the one the image build relies on. The checks run once per pulled

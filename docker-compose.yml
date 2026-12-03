@@ -179,7 +179,32 @@ services:
 # act; this is where it is recorded.
 # ---------------------------------------------------------------
 #
-# **2.5.0 — published 2026-11-29, current; also `latest`.**
+# **2.6.0 — published 2026-12-03, current; also `latest`.**
+#
+#   bigbrother1969/aistack-core:2.6.0
+#   @sha256:2f5ef2f840d0495c2edcf0d20599384cf66b1b2e1f45e122f43790f6c6253238
+#
+# Built from d1e9163e on the reference host, behind the terms OPS-0002
+# § *Publishing an image* requires: a clean tree, `main`, HEAD equal to
+# origin/main, and the chain green (4706 tests) on that same commit,
+# already run once on the reference host just after the pull, not
+# replayed for the build. Before the build, the previous version (2.5.0)
+# was pulled again and matched its recorded digest. Pushed under its
+# version and as `latest` — both name the same digest; its `revision`
+# label is d1e9163e998277c7174496414ef93797d82048f6. The digest is that
+# of the manifest list the registry holds.
+# 2.6.0 ships the first step of the directive axis: an admin can click
+# "Appliquer" on a systemd unit the start-up checks found failed, and
+# AIStack restarts it itself — one action from a closed catalogue,
+# revalidated on the host before and after acting, through a second,
+# privilege-minimal root component (`aistack-boot-actions`) kept separate
+# from the existing read-only `aistack-boot-facts`. MSI only for this
+# release. It also carries a small publication-chain fix found while
+# preparing this release: a bundle left by a manual export no longer
+# makes an unrelated test fail (`GOV-0002/OS-097`).
+# `docs/04-handbook/RELEASE-NOTES.md`'s 2.6.0 entry gives the full account.
+#
+# **2.5.0 — published 2026-11-29, previous.**
 #
 #   bigbrother1969/aistack-core:2.5.0
 #   @sha256:9d41282673a1f9b1302ebfa8911608b2e81ecd53c437cd986ba11fbcfdedaf91

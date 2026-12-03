@@ -9,9 +9,9 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 22
+  version: 23
   created: 2026-07-04
-  updated: 2026-11-29
+  updated: 2026-12-03
 ---
 
 # AIStack
@@ -30,10 +30,12 @@ AIStack does not aim to build the most powerful infrastructure.
 
 **Its ambition is to build the best understood and most sustainable one.**
 
-**New in 2.5 — AIStack notices when its own console stops rendering, judges the relevance of
-its own AI answers and retries a poor one automatically, and opens the start-up checks — with
-a per-control "Ask the AI" button — to every signed-in profile: see
-[What is new in 2.5](#what-is-new-in-25) below.** Since 2.4: profiles, the Linux services found
+**New in 2.6 — AIStack can now act, for the first time, on something it finds broken: an admin
+clicks "Appliquer" on a failed systemd unit found by the start-up checks, and AIStack restarts it
+itself, revalidating before and after, with the outcome journaled alongside the check it came
+from: see [What is new in 2.6](#what-is-new-in-26) below.** Since 2.5: AIStack watching its own
+console, judging its own AI answers, and the start-up checks open to everyone, in
+[What was new in 2.5](#what-was-new-in-25). Since 2.4: profiles, the Linux services found
 outside Docker, and the simplified console's AI button answering for real, in
 [What was new in 2.4](#what-was-new-in-24). Since 2.3: the start-up checks. Since
 2.2: the read-only Cybersecurity Manager, the AI policy and the footprint, in
@@ -43,11 +45,40 @@ principles back, and how, in
 
 ---
 
-## What is new in 2.5
+## What is new in 2.6
 
-AIStack 2.5 starts watching itself: it notices when its own console stops rendering, and it
-judges — and improves on — the relevance of the AI answers it already gives elsewhere. It also
-opens the start-up checks to everyone, not only the local network, and gives an admin more of
+AIStack 2.6 takes the first step of its directive axis: for one closed action, on one explicit
+click, it is now allowed to act on something it has found broken — not merely explain it.
+
+- **AIStack can restart a systemd unit it has itself found failed.** On `/boot-check/`, a failed
+  unit now carries its own "Appliquer" button, next to the existing "Demander à l'IA" one, visible
+  to an admin only. One click asks a new, separate root-level component —
+  `aistack-boot-actions`, with no privilege beyond this one catalogue action — to restart that
+  one unit. It always re-checks `systemctl --failed` itself, both before acting (refusing if the
+  unit is no longer actually failed) and after (reporting an error if it still is), rather than
+  trusting what the web container last saw. The outcome — done, refused, error, or no answer
+  within 10 seconds — is shown in the page and journaled into the same history `/boot-check/`
+  already keeps for that control. `ADR-0036`.
+- **The web container still cannot touch the host.** `aistack-boot-facts` (read-only) and
+  `aistack-boot-actions` (this release's write path) stay two separate root components for the
+  same reason: AIStack's own container runs with zero host privileges, by design, and nothing
+  about this chantier changes that. The container only ever writes a request file and reads a
+  result file; a host-side `systemd` path unit does the actual restart.
+- **Scope, for now: this host, this one action.** The MSI is the only host wired with
+  `aistack-boot-actions` in this release; the Raspberry companion host is not yet, and the
+  catalogue holds exactly one action. Both are open decisions for a later chantier, not technical
+  limits of the design.
+
+*Everything that changed, version by version, in plain language:*
+[`docs/04-handbook/RELEASE-NOTES.md`](docs/04-handbook/RELEASE-NOTES.md).
+
+---
+
+## What was new in 2.5
+
+AIStack 2.5 started watching itself: it noticed when its own console stopped rendering, and it
+judged — and improved on — the relevance of the AI answers it already gave elsewhere. It also
+opened the start-up checks to everyone, not only the local network, and gave an admin more of
 Settings without reaching for Pocket ID.
 
 - **AIStack notices when its own console stops rendering.** An exception inside the two renders
@@ -83,9 +114,6 @@ Version 2.4.1 was a patch release: the Sauvegardes button now answers for the wo
 among all the start-up checks, the same ones the gauge above it reads — it used to answer
 only when one specific control was itself in anomaly. Version 2.4.2 was a further patch: the
 button now shows a hand cursor on hover, like anything else you can click.
-
-*Everything that changed, version by version, in plain language:*
-[`docs/04-handbook/RELEASE-NOTES.md`](docs/04-handbook/RELEASE-NOTES.md).
 
 ---
 
@@ -249,8 +277,16 @@ explain and act on it:
 
 AIStack transforms observations into sustainable knowledge assets.
 
-### Concrete capabilities, as of 2.5.0
+### Concrete capabilities, as of 2.6.0
 
+- **Restarting a failed systemd unit the start-up checks found — new as of 2.6.0** — an admin
+  clicks "Appliquer" next to a failed unit on `/boot-check/`; a separate, privilege-minimal
+  root component (`aistack-boot-actions`) re-checks `systemctl --failed` itself before and
+  after acting, restarts only that one unit from a closed catalogue, and journals the outcome
+  (done, refused, error, or timed out) into the same history the control already keeps. The web
+  container itself still has no host privilege — it only exchanges request/result files with
+  the host-side component. MSI only for this release; the Raspberry companion host and any
+  further catalogue action are open decisions. [`ADR-0036`](docs/01-architecture/adr/ADR-0036-Boot-Actions.md).
 - **Self-monitoring of AIStack's own render pipeline — new as of 2.5.0** — the vigil records
   every pass of `console_render`/`health_render` to its own state, independently of whether
   either has ever actually produced a page; a new "Auto-surveillance" tile in the health banner
@@ -779,9 +815,9 @@ got past its absence.
   and criteria 2.5 and 2.6 of the official validation suite (`STD-0300`) fail the
   day the bundle is no longer `clean: True`.
 
-**As of 2.5.0**: `pytest -q` — **4677 passed**; `ruff check src tests` — all
-checks passed; `mypy` — no issues found in **708 source files**;
-`python -m aistack.cli.knowledge_integrity` — **73 knowledge artifacts**,
+**As of 2.6.0**: `pytest -q` — **4706 passed**; `ruff check src tests` — all
+checks passed; `mypy` — no issues found in **711 source files**;
+`python -m aistack.cli.knowledge_integrity` — **74 knowledge artifacts**,
 `blocking: 0   warnings: 0   clean: True`.
 
 The metrics quoted above and in `docs/04-handbook/RELEASE-NOTES.md` — test

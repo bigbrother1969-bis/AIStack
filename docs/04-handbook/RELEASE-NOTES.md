@@ -7,11 +7,11 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 1.27
+  version: 1.28
   status: Draft
   owner: Foundation
   created: 2026-09-04
-  updated: 2026-11-29
+  updated: 2026-12-03
 
 relations:
   references:
@@ -37,6 +37,72 @@ bottom. An entry is written when the version is bumped, per `OPS-0002` §
 *Recording what's new* — `GOV-0002/OS-055`. This document does not replace
 `docker-compose.yml`, which is where the digest that proves a build lives;
 it says what the build was *for*.
+
+---
+
+## 2.6.0 — 2026-12-03
+
+**AIStack takes the first step of its directive axis: an admin can now click
+"Appliquer" on a systemd unit the start-up checks found failed, and AIStack
+restarts it itself — one action from a closed catalogue, revalidated before
+and after, journaled where the check already is. `latest` names this
+version.**
+
+### What you may notice
+
+- **A failed unit on `/boot-check/` now has an "Appliquer" button, next to
+  "Demander à l'IA".** Visible to an admin only, it appears only on a unit
+  the `failed_units` control currently lists as failed. One click asks a
+  new, separate root-level component — `aistack-boot-actions` — to restart
+  that one unit and nothing else.
+- **AIStack re-checks before it acts, and again after.** The host-side
+  component reads `systemctl --failed` itself at the moment it receives the
+  request: if the unit is no longer actually failed, it refuses rather than
+  restarting a unit that has already recovered. After restarting, it checks
+  again and reports an error if the unit is still failed.
+- **The page waits up to 10 seconds, then tells you so.** A result —
+  restarted, refused, error, or no answer within 10 seconds — shows on the
+  page and is written into the same history `/boot-check/` already keeps
+  for `failed_units`, exactly like an AI answer is today.
+- **The web container still has no privilege on the host.** It only writes
+  a request file and reads a result file; `aistack-boot-actions.path`, a
+  second root-level systemd unit installed alongside the existing
+  `aistack-boot-facts`, is what actually runs `systemctl restart` on the
+  host, with `ProtectSystem=strict` and a capability set limited to exactly
+  that. `ADR-0036`.
+
+### To do when upgrading
+
+- Set `AISTACK_VERSION=2.6.0` in `.env`, then `docker compose pull && docker compose up -d`
+  (every service, not only `web` — several others, `vigil` included, share the same image and
+  stay on the old one otherwise).
+- Install the new root-level component on each host that should get the "Appliquer" button:
+  `aistack-boot-actions.service`/`.path`, alongside the existing `aistack-boot-facts`. Not doing
+  this leaves the button harmless but non-functional (a timed-out result every time).
+- Nothing to declare: no new file under `./config`, and no existing one changes shape.
+
+### Not changed
+
+Everything from 2.5.0 — the console self-monitoring, the AI-answer quality
+loop, the start-up checks open to every signed-in profile, the local
+emergency admin panel, the merged pill, the simplified console by default —
+works exactly as before. Your `./config` and your data are kept.
+
+### Known limits
+
+- This release wires `aistack-boot-actions` on the MSI only; the Raspberry
+  companion host does not have it yet.
+- The catalogue holds exactly one action (restart a failed systemd unit).
+  A second kind of action, such as restarting a stopped Docker container,
+  is an open decision for a later chantier, not a technical limit of the
+  design.
+- The stale "Version X.Y.Z" shown on a console page after an upgrade,
+  already noted as a known limit in 2.5.0, remains a separate, open issue:
+  after upgrading, confirm the version shown with a hard refresh of the
+  browser before assuming a redeploy did not take.
+
+`pytest -q` — 4706 passed; `mypy` — 711 files; 74 knowledge artifacts,
+`blocking: 0   warnings: 0   clean: True`.
 
 ---
 

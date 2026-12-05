@@ -91,6 +91,18 @@ GB free only judges a disk of at least four times that size. The two sets are
 independent: the percentage declared here for a disk does not change when the
 vigil tells it.
 
+## Download folders (ADR-0032 § 9)
+
+Space is also lost outside the libraries: a file that stays in the download
+folder after its import (a copy instead of a hard link, or a file nobody
+imported) is counted in the volume of the disk and in none of its libraries.
+The control `downloads` of the start-up checks reads the folders declared in
+`boot_checks.yml` (`downloads`, `downloads_libraries`) and tells, in the morning
+summary, the duplicates, the files waiting for more than `downloads_waiting_hours`
+hours and the executables. It deletes nothing: clearing a download folder stays
+a decision of the owner, made in the downloader (with its files) so that the
+downloader and the media manager keep agreeing.
+
 ## What this register does not do
 
 It does not collect a reading. No provider exists yet that reads volume occupancy —

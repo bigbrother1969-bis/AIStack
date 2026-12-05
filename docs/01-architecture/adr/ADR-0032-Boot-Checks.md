@@ -195,6 +195,41 @@ notes the levels. Only the capacity of the data disks is concerned: every other
 finding of the checks stays in the morning summary. Code:
 `aistack.vigil.disk_notify`.
 
+### 9. What the download folders still hold (slice D3)
+
+On 2026-12-04 the Video disk filled while files that had been downloaded and
+imported were still in the download folder. With one mount for the downloader
+and the importer (`/media/Video`), an import is a hard link: the file has two
+links and costs nothing. A file of one link that stays is either a copy that
+the import made instead of a link (space spent twice) or a file that nobody
+imported.
+
+The control `downloads` reads, read-only (`lstat`; nothing is opened, moved or
+deleted), the folders declared in `downloads` against the libraries declared in
+`downloads_libraries`, and has three findings:
+
+- `downloads_duplicates` (warning): a file of one link whose exact size is that
+  of a file of a library, when they weigh at least `downloads_duplicate_gb` (1)
+  GB together;
+- `downloads_waiting` (warning): a file of one link, without a twin in a
+  library, unchanged for `downloads_waiting_hours` (72) hours, told by folder
+  (how many files, how many GB, the age of the oldest);
+- `downloads_executable` (critical): `.exe`, `.scr`, `.bat`, `.com` or `.msi`,
+  whatever its size, in a folder where only media should arrive.
+
+Only files of at least `downloads_min_mb` (100) MB are judged as duplicates or
+waiting (the small ones are subtitles and covers). The age is that of the later
+of `ctime` and `mtime`: a hard link keeps the `mtime` of its source. Without
+`downloads` the control is skipped and says so. A folder that is not there, or
+more than `downloads_max_files` (200000) files, or more than 20 seconds, is
+*not read*, never a clean folder. The findings follow § 1 to § 7: the severities
+may be changed or ignored in `severity:`, and nothing rings by itself, the
+morning summary tells them. Code: `aistack.boot_checks.downloads`.
+
+Measured first on the MSI: 0 duplicate, 0 executable, 82 files waiting
+(47 GB, mostly FLAC of the music downloader, the oldest for 27 days), read in
+less than a second. Slice D4 (executables) is this control's third finding.
+
 ## Open points
 
 1. The severities and the reference list shipped as examples, to be fixed
@@ -235,3 +270,4 @@ finding of the checks stays in the morning summary. Code:
 | O2: the history of the verdicts (observability, 2026-11-26): `boot-history.jsonl` (`boot-history-<host>.jsonl` for a companion) beside the verdict, one line when a control starts to fail, changes its status or comes back (pending, information, skipped and ok are quiet; a pass that changes nothing writes nothing), with the control's names (at most 8) and sentence, never a log line; bounded by `history_days` (180) and `history_events` (2000), the oldest first; written by `state.write_verdict` after the state, best effort (a journal that cannot be written never stops the verdict, and the write stays in `boot_checks/state.py`, already exempt, § 11); the page says since when each anomaly lasts and lists the latest 40 changes. The recurrence over several starts (O3), the trend of a disk (O4) and the drift of a counter (O5) read this journal | done, 2026-11-26 |
 | B6: the morning Gotify summary: one message a day at `summary.at` (owner's time zone, the one of the security digest), read from the verdicts, one line per machine, the controls to watch and the incidents resolved since the start (three of each at most); rings only when a machine is critical; told once a day, tried again when Gotify does not answer; nothing without a verdict, the first pass of a fresh install only notes the day; no new writer (a day in the notification state) | done, 2026-11-26 |
 | D1: the capacity of the data disks told at once (2026-12-05), after the incident of 4 to 5 December (`/media/Video` from 90 % to full in about 11 hours, the first message being the summary of 08:00): `vigil.disk_notify` reads the disks at each pass (15 minutes) and tells Gotify, once each, when the level of a disk rises (alert, then critical, which rings) and when it is back to normal; thresholds in percent and in GB free, a rule for a disk that would be full within 6 hours, and a hysteresis (§ 8); the levels and the latest readings are kept in the notification state, no new writer | done, 2026-12-05 |
+| D3: what the download folders still hold (2026-12-05): the control `downloads` reads the folders of finished downloads against the libraries (`lstat` only, nothing deleted) and tells the duplicates of an import (one link, the exact size of a library file), the files nobody imported for 72 hours (by folder) and the executables (critical); a folder that cannot be read is not clean (§ 9); D4 is its third finding | done, 2026-12-05 |

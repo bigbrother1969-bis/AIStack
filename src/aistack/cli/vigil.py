@@ -37,12 +37,13 @@ from aistack.hosts.records import load_hosts_declaration
 from aistack.i18n import default_languages, translator_for
 from aistack.instance.yaml import load_instance_config_yaml
 from aistack.boot_checks.load import load_boot_checks_yaml
+from aistack.boot_checks.usage import read_samples as read_disk_samples
 from aistack.config import configured
 from aistack.declaration.validate import read_invalid
 from aistack.security import series, window
 from aistack.security.definition import SecurityDefinition
 from aistack.security.yaml import load_security_yaml
-from aistack.vigil import boot_notify, notify, security_notify, self_monitoring, snapshot
+from aistack.vigil import boot_notify, disk_notify, notify, security_notify, self_monitoring, snapshot
 
 GENERATED_DIR = Path("reports/generated")
 # One start-up check pass, the wait for the AI engine included (`boot_checks.choice.ASK_SECONDS`, 300 s, is the engine's share).
@@ -222,6 +223,18 @@ def _boot_summary(t: Callable[..., str], previous: notify.State, generated: Path
         return [], previous.boot_summary_day
 
 
+def _disk_alerts(t: Callable[..., str], previous: notify.State, now: datetime) -> disk_notify.Outcome:
+    """The data disks as they are now, told at once when one crosses a level (ADR-0032, D1); never stops the vigil."""
+
+    try:
+        definition = load_boot_checks_yaml(BOOT_CHECKS)
+        samples = read_disk_samples(definition.usage_points, now)
+        return disk_notify.events(t, previous, samples, now, definition)
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        print(f"vigil: disk alerts skipped ({error})", flush=True)
+        return disk_notify.Outcome([], previous.disk_levels, previous.disk_recent)
+
+
 def _console_url() -> str:
     try:
         return load_instance_config_yaml(INSTANCE_CONFIG).service_url("web_lan") + "/console.html"
@@ -248,6 +261,8 @@ def one_pass(generated: Path, gotify: notify.Gotify | None, dry_run: bool, rende
     found += told.events
     summary, summary_day = _boot_summary(t, previous, generated, now, definition.digest_timezone)
     found += summary
+    disks = _disk_alerts(t, previous, now)
+    found += disks.events
     current = dataclasses.replace(
         current,
         security_known=told.known,
@@ -255,6 +270,8 @@ def one_pass(generated: Path, gotify: notify.Gotify | None, dry_run: bool, rende
         watch_since=told.watch_since,
         digest_day=told.digest_day,
         boot_summary_day=summary_day,
+        disk_levels=disks.levels,
+        disk_recent=disks.recent,
     )
     if not dry_run:
         # Before the send: a Gotify that does not answer must not leave a gap in the graphs.

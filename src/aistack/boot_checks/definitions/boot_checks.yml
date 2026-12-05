@@ -81,6 +81,20 @@ disk_trend_min_days: 7
 # domain (OPS-0005) keep working next to this, and `data_disk_full: ignore` in
 # `severity` leaves the percent to them.
 data_disk_percent: 90
+# D1: the vigil (every 15 minutes) tells Gotify at once, not only in the morning summary, when a data disk crosses
+# a level. Alert (shows): at or above `data_disk_percent`, or at or under `data_disk_free_gb` GB free (a disk of at
+# least four times that size only), or full within `data_disk_rate_hours` hours at the rate of the last two hours
+# while under `data_disk_rate_free_gb` GB free. Critical (rings): at or above `data_disk_critical_percent` or at or
+# under `data_disk_critical_free_gb` GB free. Back to normal (told once): under `data_disk_recovery_percent` and
+# over `data_disk_recovery_free_gb` GB free. `data_disk_alerts: false` switches it off.
+data_disk_alerts: true
+data_disk_free_gb: 200
+data_disk_critical_percent: 97
+data_disk_critical_free_gb: 100
+data_disk_recovery_percent: 85
+data_disk_recovery_free_gb: 250
+data_disk_rate_hours: 6
+data_disk_rate_free_gb: 300
 usage_days: 60
 # usage_points:
 #   - /media/Data

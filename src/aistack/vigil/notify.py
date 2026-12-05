@@ -77,6 +77,10 @@ class State:
     digest_day: str = ""
     # The day of the last summary of the start-up checks (ADR-0032, B6).
     boot_summary_day: str = ""
+    # D1: the level (normal / alert / critical) told for each data disk, and its latest readings
+    # (ISO time, GB used) from which the rate of filling is read.
+    disk_levels: dict[str, str] = field(default_factory=dict)
+    disk_recent: dict[str, list[list[Any]]] = field(default_factory=dict)
 
 
 def read_state(generated_dir: Path) -> State:
@@ -93,6 +97,8 @@ def read_state(generated_dir: Path) -> State:
             watch_since={str(k): str(v) for k, v in (data.get("watch_since") or {}).items()},
             digest_day=str(data.get("digest_day") or ""),
             boot_summary_day=str(data.get("boot_summary_day") or ""),
+            disk_levels={str(k): str(v) for k, v in (data.get("disk_levels") or {}).items()},
+            disk_recent={str(k): [list(point) for point in v] for k, v in (data.get("disk_recent") or {}).items()},
         )
     except (OSError, ValueError, TypeError, AttributeError):
         return State()
@@ -114,6 +120,8 @@ def write_state(generated_dir: Path, state: State) -> None:
                 "watch_since": state.watch_since,
                 "digest_day": state.digest_day,
                 "boot_summary_day": state.boot_summary_day,
+                "disk_levels": state.disk_levels,
+                "disk_recent": state.disk_recent,
             },
             ensure_ascii=False,
             indent=1,

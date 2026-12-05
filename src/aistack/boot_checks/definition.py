@@ -152,6 +152,20 @@ class BootChecksDefinition:
     # The data disks (O4b): at or above this percent a disk is to watch; `usage_points` names them, empty means
     # everything mounted under /media or /mnt; the journal of samples keeps `usage_days` days.
     data_disk_percent: int = 90
+    # D1: the vigil tells Gotify at once when a data disk crosses a level (not only in the morning summary).
+    # Alert: at or above `data_disk_percent`, or at or under `data_disk_free_gb` GB free (a disk of at least four
+    # times that size only), or full within `data_disk_rate_hours` hours at the rate of the last two hours (with less
+    # than `data_disk_rate_free_gb` GB free). Critical: at or above `data_disk_critical_percent`, or at or under
+    # `data_disk_critical_free_gb` GB free. Back to normal: under `data_disk_recovery_percent` and over
+    # `data_disk_recovery_free_gb` GB free.
+    data_disk_alerts: bool = True
+    data_disk_free_gb: int = 200
+    data_disk_critical_percent: int = 97
+    data_disk_critical_free_gb: int = 100
+    data_disk_recovery_percent: int = 85
+    data_disk_recovery_free_gb: int = 250
+    data_disk_rate_hours: int = 6
+    data_disk_rate_free_gb: int = 300
     usage_points: tuple[str, ...] = ()
     usage_days: int = 60
     disk_trend_days: int = 14

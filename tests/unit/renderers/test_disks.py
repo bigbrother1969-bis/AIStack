@@ -44,8 +44,8 @@ def test_a_flat_disk_is_said_flat_only_when_measured() -> None:
     flat = render_disk_gauges((gauge(rate=0.0, days=None),), translator_for("en"), detail=True)
     unknown = render_disk_gauges((gauge(rate=None, days=None, known=False),), translator_for("en"), detail=True)
 
-    assert "not growing" in flat
-    assert "not measured yet" in unknown and "not growing" not in unknown
+    assert "no steady growth measured" in flat
+    assert "not measured yet" in unknown and "no steady growth" not in unknown
 
 
 def test_the_health_page_shows_the_disks_when_given_and_nothing_otherwise() -> None:

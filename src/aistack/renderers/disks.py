@@ -22,6 +22,9 @@ from aistack.renderers.text import escape_text
 _BADGE = {NORMAL: "badge-clean", ALERT: "badge-watch", CRITICAL: "badge-alert"}
 # Beyond this many hours to full, the rate is said but not the date: "full in 900 h" says nothing.
 SHOW_HOURS_UNDER = 72.0
+# Under these rates (GB per hour, GB per day) a disk is not growing in any way worth saying: "+0,0 GB/h" says nothing.
+MIN_HOURLY_RATE = 0.05
+MIN_DAILY_RATE = 0.05
 
 # What a page without the console's own style needs to draw the section (the console carries the same rules itself).
 DISK_GAUGES_STYLE = """\
@@ -67,7 +70,7 @@ def _number(value: float, lang: str) -> str:
 
 
 def _trend(disk: DiskGauge, t: Translator) -> str:
-    if disk.rate_gb_per_hour is None:
+    if disk.rate_gb_per_hour is None or disk.rate_gb_per_hour < MIN_HOURLY_RATE:
         return ""
 
     rate = _number(disk.rate_gb_per_hour, t.lang)
@@ -84,7 +87,7 @@ def _long_trend(disk: DiskGauge, t: Translator) -> str:
     if not disk.trend_known or disk.rate_gb_per_day is None:
         return t("console.disks.long_unknown")
 
-    if disk.rate_gb_per_day <= 0:
+    if disk.rate_gb_per_day < MIN_DAILY_RATE:
         return t("console.disks.long_flat")
 
     rate = _number(disk.rate_gb_per_day, t.lang)

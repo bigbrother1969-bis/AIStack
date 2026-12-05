@@ -248,7 +248,7 @@ technical-debt card, with one more line per gauge: the trend over several days,
 the one the morning checks already use (`boot_checks.trend.trend_of`, a robust
 line through the samples of `usage-history.jsonl`, over `disk_trend_days` (14)
 with at least `disk_trend_min_days` (7) of history): "+X GB/day, full in about N
-days", "no fill foreseen within a year", "the disk is not growing", or "not
+days", "no fill foreseen within a year", "no steady growth measured", or "not
 measured yet, history too short". A trend that is not measured is never said as
 "stable".
 

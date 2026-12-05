@@ -230,6 +230,35 @@ Measured first on the MSI: 0 duplicate, 0 executable, 82 files waiting
 (47 GB, mostly FLAC of the music downloader, the oldest for 27 days), read in
 less than a second. Slice D4 (executables) is this control's third finding.
 
+### 10. The data disks as gauges (slices D2 and D2b)
+
+The alert of § 8 tells the phone; the owner who opens the console wants to see
+the same thing. The console shows, under the health strip and before the cards,
+the section "Data disks": one gauge per disk (a bar, the percent, the GB free of
+the total, the level written: normal, to watch, critical). The level is the one
+of the alert, from the same code (`vigil.disk_notify`) with the same thresholds
+and the same hysteresis, so the console and Gotify never say two different
+things. Next to it, the rate of the last hours (read from the readings the vigil
+keeps, every pass for four hours) is said as "+X GB/h", with "full in about N h"
+only when that is under 72 hours. A disk that cannot be read is never drawn as
+fine: without any disk, the section says the disks were not measured.
+
+The health cockpit (`health.html`, slice D2b) shows the same section after the
+technical-debt card, with one more line per gauge: the trend over several days,
+the one the morning checks already use (`boot_checks.trend.trend_of`, a robust
+line through the samples of `usage-history.jsonl`, over `disk_trend_days` (14)
+with at least `disk_trend_min_days` (7) of history): "+X GB/day, full in about N
+days", "no fill foreseen within a year", "the disk is not growing", or "not
+measured yet, history too short". A trend that is not measured is never said as
+"stable".
+
+The pages stay pure HTML and CSS, without script, and deterministic: numbers are
+rounded (percent to the unit, free space to 5 GB from 50 GB, days to the unit)
+so that a page, which is kept with its history each time it changes, does not
+change at every pass for a few megabytes. The drawing is one module shared by
+the two pages (`aistack.renderers.disks`), because renderers do not import each
+other. Code: `aistack.vigil.disk_gauges`, `aistack.contracts.disk_gauge`.
+
 ## Open points
 
 1. The severities and the reference list shipped as examples, to be fixed
@@ -270,4 +299,5 @@ less than a second. Slice D4 (executables) is this control's third finding.
 | O2: the history of the verdicts (observability, 2026-11-26): `boot-history.jsonl` (`boot-history-<host>.jsonl` for a companion) beside the verdict, one line when a control starts to fail, changes its status or comes back (pending, information, skipped and ok are quiet; a pass that changes nothing writes nothing), with the control's names (at most 8) and sentence, never a log line; bounded by `history_days` (180) and `history_events` (2000), the oldest first; written by `state.write_verdict` after the state, best effort (a journal that cannot be written never stops the verdict, and the write stays in `boot_checks/state.py`, already exempt, § 11); the page says since when each anomaly lasts and lists the latest 40 changes. The recurrence over several starts (O3), the trend of a disk (O4) and the drift of a counter (O5) read this journal | done, 2026-11-26 |
 | B6: the morning Gotify summary: one message a day at `summary.at` (owner's time zone, the one of the security digest), read from the verdicts, one line per machine, the controls to watch and the incidents resolved since the start (three of each at most); rings only when a machine is critical; told once a day, tried again when Gotify does not answer; nothing without a verdict, the first pass of a fresh install only notes the day; no new writer (a day in the notification state) | done, 2026-11-26 |
 | D1: the capacity of the data disks told at once (2026-12-05), after the incident of 4 to 5 December (`/media/Video` from 90 % to full in about 11 hours, the first message being the summary of 08:00): `vigil.disk_notify` reads the disks at each pass (15 minutes) and tells Gotify, once each, when the level of a disk rises (alert, then critical, which rings) and when it is back to normal; thresholds in percent and in GB free, a rule for a disk that would be full within 6 hours, and a hysteresis (§ 8); the levels and the latest readings are kept in the notification state, no new writer | done, 2026-12-05 |
+| D2 and D2b: the data disks as gauges (2026-12-05): the console and the health cockpit show one gauge per disk (percent, GB free, level written), with the level and the thresholds of the alert of § 8, the rate of the last hours in the console and, in the cockpit, the trend over several days from `usage-history.jsonl` (the line of the morning checks); a disk that cannot be read is never drawn as fine, a trend not measured is never "stable" (§ 10); one drawing shared by the two pages, no script | done, 2026-12-05 |
 | D3: what the download folders still hold (2026-12-05): the control `downloads` reads the folders of finished downloads against the libraries (`lstat` only, nothing deleted) and tells the duplicates of an import (one link, the exact size of a library file), the files nobody imported for 72 hours (by folder) and the executables (critical); a folder that cannot be read is not clean (§ 9); D4 is its third finding | done, 2026-12-05 |

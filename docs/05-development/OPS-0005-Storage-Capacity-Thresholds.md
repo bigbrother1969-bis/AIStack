@@ -91,6 +91,8 @@ GB free only judges a disk of at least four times that size. The two sets are
 independent: the percentage declared here for a disk does not change when the
 vigil tells it.
 
+The console and the health cockpit show the same levels as gauges (ADR-0032 § 10): the colour of a gauge is the level of the alert, not the percentage declared here.
+
 ## Download folders (ADR-0032 § 9)
 
 Space is also lost outside the libraries: a file that stays in the download

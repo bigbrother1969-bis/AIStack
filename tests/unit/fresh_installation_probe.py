@@ -40,6 +40,12 @@ def reference_names(text: str) -> list[str]:
 
 from aistack.cli import console_render, health_render  # noqa: E402
 
+# The data disks the console shows are those of the machine the test runs on (GIGABYTE's /media/TechData), not shipped:
+# none is read here, and the page then says they were not measured (ADR-0032, D2).
+from aistack.tasks import console_render as _console_task  # noqa: E402
+
+_console_task.read_gauges = lambda generated, now: ()
+
 # Both write to reports/generated under the working directory.
 os.chdir(generated.parent.parent)
 console_render.main()

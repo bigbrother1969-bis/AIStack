@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import socket
+from datetime import datetime, timezone
 from pathlib import Path
 
 from aistack.contracts.health_score import HealthScore, HealthScoreWeights
@@ -20,7 +21,9 @@ from aistack.instance.yaml import load_instance_config_yaml
 from aistack.kernel.execution import Observation, ObservationContext, Request
 from aistack.kernel.registries.provider_registry import ProviderRegistry
 from aistack.renderers.plan.html import PLAN_PAGE, render_plan
-from aistack.vigil.snapshot import take as take_snapshot, write as write_snapshot
+from aistack.vigil.disk_gauges import read_gauges
+from aistack.vigil.snapshot import take as take_snapshot
+from aistack.vigil.snapshot import write as write_snapshot
 
 # The assistant's prefix on the web application's LAN listener
 # (ADR-0012, `aistack.web.troubleshooting.PREFIX`).
@@ -56,6 +59,8 @@ class HealthRenderTask:
         generated_dir = Path(request.payload.get("generated_dir", DEFAULT_GENERATED_DIR))
 
         cockpit = build_cockpit(socket.gethostname(), self._providers)
+        # The data disks with their trend over several days (ADR-0032, D2b); none when they cannot be read.
+        disks = read_gauges(generated_dir, datetime.now(timezone.utc))
 
         weights, score_note = health_score_weights(domains.SOURCES.score_weights)
         score = compute_health_score(cockpit, weights) if weights is not None else None
@@ -87,6 +92,7 @@ class HealthRenderTask:
                 technical_debt_note=debt_score_note,
                 lang=language.code,
                 troubleshooting_base_url=troubleshooting_base_url,
+                disks=disks,
             )
 
             if language.code == languages.reference:

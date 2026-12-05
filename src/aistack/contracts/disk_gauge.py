@@ -24,6 +24,11 @@ class DiskGauge:
     level: str
     rate_gb_per_hour: float | None = None
     hours_to_full: float | None = None
+    # The trend over several days (D2b): GB per day and days to full as `boot_checks.trend` gives them. `trend_known`
+    # is false when the history is too short: nothing is then said of the long run, never "stable".
+    rate_gb_per_day: float | None = None
+    days_to_full: float | None = None
+    trend_known: bool = False
 
     def __post_init__(self) -> None:
         if self.level not in LEVELS:

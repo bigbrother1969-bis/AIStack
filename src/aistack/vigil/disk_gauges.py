@@ -19,7 +19,8 @@ import yaml
 
 from aistack.boot_checks.definition import BootChecksDefinition
 from aistack.boot_checks.load import load_boot_checks_yaml
-from aistack.boot_checks.usage import Sample, read_samples
+from aistack.boot_checks.trend import Trend, trend_of
+from aistack.boot_checks.usage import Sample, read_history, read_samples, series
 from aistack.config import configured
 from aistack.contracts.disk_gauge import NORMAL, DiskGauge
 from aistack.vigil.disk_notify import _filling_fast, _free, _level, _points, _rate
@@ -28,7 +29,13 @@ from aistack.vigil.notify import State, read_state
 BOOT_CHECKS = configured(Path(__file__).resolve().parents[1] / "boot_checks" / "definitions" / "boot_checks.yml")
 
 
-def gauges(previous: State, samples: tuple[Sample, ...], now: datetime, definition: BootChecksDefinition) -> tuple[DiskGauge, ...]:
+def gauges(
+    previous: State,
+    samples: tuple[Sample, ...],
+    now: datetime,
+    definition: BootChecksDefinition,
+    trends: dict[str, Trend | None] | None = None,
+) -> tuple[DiskGauge, ...]:
     """One gauge per disk read, in the order of the samples."""
 
     found = []
@@ -40,7 +47,21 @@ def gauges(previous: State, samples: tuple[Sample, ...], now: datetime, definiti
         level = _level(sample, previous.disk_levels.get(sample.point, NORMAL), fast, definition)
         hours = _free(sample) / rate if rate else None
 
-        found.append(DiskGauge(sample.point, sample.total, sample.used, level, rate, hours))
+        trend = (trends or {}).get(sample.point)
+
+        found.append(
+            DiskGauge(
+                sample.point,
+                sample.total,
+                sample.used,
+                level,
+                rate,
+                hours,
+                trend.rate if trend is not None else None,
+                trend.days_to_full if trend is not None else None,
+                trend is not None,
+            )
+        )
 
     return tuple(found)
 
@@ -55,12 +76,18 @@ def read_gauges(
     load: Callable[[], BootChecksDefinition] = _load,
     read: Callable[[tuple[str, ...], datetime], tuple[Sample, ...]] = read_samples,
     state: Callable[[Path], State] = read_state,
+    history: Callable[[Path], list[Sample]] = read_history,
 ) -> tuple[DiskGauge, ...]:
     """The gauges now, or none when the disks cannot be read: the console then says "not measured"; it never stops."""
 
     try:
         definition = load()
 
-        return gauges(state(generated), read(definition.usage_points, now), now, definition)
+        kept = series(history(generated))
+        trends = {
+            point: trend_of(points, now, definition.disk_trend_days, definition.disk_trend_min_days) for point, points in kept
+        }
+
+        return gauges(state(generated), read(definition.usage_points, now), now, definition, trends)
     except (OSError, ValueError, yaml.YAMLError):
         return ()

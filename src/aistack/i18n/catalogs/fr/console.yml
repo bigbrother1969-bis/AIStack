@@ -25,6 +25,11 @@ disks:
   trend_filling: "+{rate} Go/h — plein dans environ {hours} h"
   trend_growing: "+{rate} Go/h"
   not_measured: "Disques de données : non mesurés — aucun disque n'a répondu à la dernière lecture."
+  long_filling: "Sur plusieurs jours : +{rate} Go/jour — plein dans environ {days} jours"
+  long_growing: "Sur plusieurs jours : +{rate} Go/jour — pas de plein prévu d'ici un an"
+  long_flat: "Sur plusieurs jours : le disque ne grossit pas"
+  long_unknown: "Sur plusieurs jours : pas encore mesuré — historique trop court"
+  tooltip_long: "Pente d'une droite robuste sur les relevés de la vigile (environ un toutes les 7 heures), comme dans les contrôles du matin"
 groups:
   lan_title: "Accessible depuis le réseau local"
   public_title: "Accessible depuis internet"

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from aistack.contracts.disk_gauge import DiskGauge
 from aistack.contracts.health_score import HealthScore
 from aistack.contracts.technical_debt_score import TechnicalDebtScore
 from aistack.generators.history import write_artifact_with_history
@@ -32,6 +33,7 @@ class HealthHtmlArtifactGenerator:
         technical_debt_note: str = "",
         lang: str | None = None,
         troubleshooting_base_url: str | None = None,
+        disks: tuple[DiskGauge, ...] | None = None,
     ) -> Path:
         content = render_html(
             cockpit,
@@ -41,6 +43,7 @@ class HealthHtmlArtifactGenerator:
             technical_debt_note=technical_debt_note,
             lang=lang,
             troubleshooting_base_url=troubleshooting_base_url,
+            disks=disks,
         )
         write_artifact_with_history(content, output_path)
 

@@ -25,6 +25,11 @@ disks:
   trend_filling: "+{rate} GB/h — full in about {hours} h"
   trend_growing: "+{rate} GB/h"
   not_measured: "Data disks: not measured — no disk answered the last reading."
+  long_filling: "Over several days: +{rate} GB/day — full in about {days} days"
+  long_growing: "Over several days: +{rate} GB/day — no fill foreseen within a year"
+  long_flat: "Over several days: the disk is not growing"
+  long_unknown: "Over several days: not measured yet — history too short"
+  tooltip_long: "Slope of a robust line through the samples the vigil keeps (about one every 7 hours), as in the morning checks"
 groups:
   lan_title: "Accessible from the local network"
   public_title: "Accessible from the internet"

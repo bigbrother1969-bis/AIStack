@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
+from aistack.contracts.disk_gauge import DiskGauge
 from aistack.contracts.health_score import (
     ACTION_REQUIRED,
     EXCELLENT,
@@ -12,16 +13,17 @@ from aistack.contracts.runtime_finding import CitedReading, MatchedLine, Runtime
 from aistack.contracts.technical_debt_score import TechnicalDebtScore
 from aistack.health.cockpit import HealthCockpit, HealthDomain
 from aistack.health.labels import bucket_label, domain_label
+from aistack.i18n import Languages, Translator, default_languages, translator_for
 from aistack.i18n.findings import (
     finding_confidence,
     finding_interpretation,
     finding_remediation,
 )
-from aistack.i18n import Languages, Translator, default_languages, translator_for
 from aistack.renderers.assets import MARK_DATA_URI
+from aistack.renderers.disks import DISK_GAUGES_STYLE, render_disk_gauges
 from aistack.renderers.nav import PAGE_NAV_STYLE, render_page_nav
-from aistack.renderers.text import domain_slug, escape_text
 from aistack.renderers.plan.html import DEBT_ANCHOR, HEALTH_ANCHOR, plan_link
+from aistack.renderers.text import domain_slug, escape_text
 
 _BUCKET_BADGE_CLASS = {
     EXCELLENT: "badge-clean",
@@ -39,6 +41,7 @@ def render_html(
     lang: str | None = None,
     languages: Languages | None = None,
     troubleshooting_base_url: str | None = None,
+    disks: tuple[DiskGauge, ...] | None = None,
 ) -> str:
     """Render a `HealthCockpit` snapshot as one self-contained HTML page.
 
@@ -75,6 +78,10 @@ def render_html(
         for domain in cockpit.domains
     )
 
+    # The data disks with their trend over several days (ADR-0032, D2b): nothing when not given, a note when none was measured.
+    disks_html = render_disk_gauges(disks, t, detail=True) if disks is not None else ""
+    disks_style = "\n" + DISK_GAUGES_STYLE if disks is not None else ""
+
     return f"""<!doctype html>
 <html lang="{t.lang}">
 <head>
@@ -83,7 +90,7 @@ def render_html(
 <title>{escape_text(t("health.page.title"))}</title>
 <link rel="icon" href="{MARK_DATA_URI}">
 <style>
-{_STYLE}
+{_STYLE}{disks_style}
 {PAGE_NAV_STYLE}
 </style>
 </head>
@@ -98,6 +105,7 @@ def render_html(
 </header>
 
 {_render_technical_debt(technical_debt_score, technical_debt_note, t)}
+{disks_html}
 {sections}
 </body>
 </html>

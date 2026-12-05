@@ -45,6 +45,9 @@ from aistack.cli import console_render, health_render  # noqa: E402
 from aistack.tasks import console_render as _console_task  # noqa: E402
 
 _console_task.read_gauges = lambda generated, now: ()
+from aistack.tasks import health_render as _health_task  # noqa: E402
+
+_health_task.read_gauges = lambda generated, now: ()
 
 # Both write to reports/generated under the working directory.
 os.chdir(generated.parent.parent)
@@ -55,10 +58,9 @@ for page in ("console.html", "health.html"):
     found = reference_names(text)
     print("RENDERED", page, sorted(set(found)))
 
+from aistack.web.authentication import build_authentication  # noqa: E402
 from tests.unit.web.test_rights import LAN_PORT, build, client  # noqa: E402
 from tests.unit.web_signed_in import signed_in  # noqa: E402
-
-from aistack.web.authentication import build_authentication  # noqa: E402
 
 app = build(generated)
 # The sign-in as the new installation's own declaration says, not the

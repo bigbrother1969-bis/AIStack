@@ -78,7 +78,8 @@ This builds on what exists:
   and, for a start, the controls that failed and were resolved since
   (they leave the indicator, never the page).
 - A single **Gotify summary** in the morning (08:00 by default), nothing for
-  each finding. Urgent matters keep their own alerts (`ADR-0028`).
+  each finding. Urgent matters keep their own alerts (`ADR-0028`). The
+  capacity of the data disks is the one exception (§ 8).
 
 ### 2. The time is the time since the start
 
@@ -160,6 +161,40 @@ information, never an anomaly. An incident, a control that failed after the
 start, stays in the detail once resolved until the next start. With no
 fresh facts the verdict is *unknown*, never green.
 
+### 8. The capacity of the data disks is told at once (slice D1)
+
+§ 1 keeps the morning summary as the only message of the checks, with one
+exception. A disk that fills in hours cannot wait for 08:00: on 2026-12-04
+`/media/Video` went over 90 % at 17:22 UTC and was full at 04:15 UTC the next
+day, and the first message the owner would have had was the summary of 08:00,
+after the disk was full, because a finding of the checks does not ring by
+itself.
+
+The vigil therefore reads the data disks at each pass (every 15 minutes, with
+`boot_checks.usage.read_samples`, not from the journal of 7-hour samples) and
+tells Gotify when the level of a disk rises, once, and when it is back to
+normal, once:
+
+- **alert** (the message shows): at or above `data_disk_percent` (90); or at or
+  under `data_disk_free_gb` (200) GB free, for a disk of at least four times
+  that size only (a 50 GB volume is never "under 200 GB free"); or full within
+  `data_disk_rate_hours` (6) hours at the rate of the last two hours, while
+  under `data_disk_rate_free_gb` (300) GB free;
+- **critical** (the message rings, Gotify priority 8): at or above
+  `data_disk_critical_percent` (97) or at or under `data_disk_critical_free_gb`
+  (100) GB free;
+- **back to normal**: under `data_disk_recovery_percent` (85) and over
+  `data_disk_recovery_free_gb` (250) GB free. Between the alert and the
+  recovery levels nothing is said again.
+
+`data_disk_alerts: false` switches it off. The level of each disk and its
+latest readings (from which the rate is read) live in the notification state
+(`disk_levels`, `disk_recent`), so no file is added; a message Gotify does not
+take is tried again at the next pass; the first pass of a fresh install only
+notes the levels. Only the capacity of the data disks is concerned: every other
+finding of the checks stays in the morning summary. Code:
+`aistack.vigil.disk_notify`.
+
 ## Open points
 
 1. The severities and the reference list shipped as examples, to be fixed
@@ -199,3 +234,4 @@ fresh facts the verdict is *unknown*, never green.
 | O3: what comes back (observability, 2026-11-27): `recurrence.read_recurrence` reads the journal of O2 for a second question, which controls began to fail again at distinct starts. An episode begins when a control goes from not failing (ok, pending, unknown, information, skipped) to to watch or to fix; watch to fix is the same episode; failing at every start without ever being quiet is one long failure that `history.open_since` already dates, not a recurrence. Starts are counted by the `boot_id` the journal keeps (a line with none stands for its day), so a monitor that flaps ten times in one start counts once. Window and threshold are the owner's (`recurrence_days` 60, `recurrence_starts` 3). The control `recurrence` is to watch (`anomaly_recurring`, warning, configurable, `ignore` allowed) while one of them fails now, only *said* (information) when all are quiet; nothing recorded yet is information, never a green, and the green says since when the journal looks. The control that says it is never counted. The controls are named by the title the page gives them, in the owner's language. Not done: a companion's own recurrence (its journal exists, the controls of `evaluate_companion` do not read it), a view across machines, the extra controls of the catalogue are counted through the journal but not weighed apart | done, 2026-11-27 |
 | O2: the history of the verdicts (observability, 2026-11-26): `boot-history.jsonl` (`boot-history-<host>.jsonl` for a companion) beside the verdict, one line when a control starts to fail, changes its status or comes back (pending, information, skipped and ok are quiet; a pass that changes nothing writes nothing), with the control's names (at most 8) and sentence, never a log line; bounded by `history_days` (180) and `history_events` (2000), the oldest first; written by `state.write_verdict` after the state, best effort (a journal that cannot be written never stops the verdict, and the write stays in `boot_checks/state.py`, already exempt, § 11); the page says since when each anomaly lasts and lists the latest 40 changes. The recurrence over several starts (O3), the trend of a disk (O4) and the drift of a counter (O5) read this journal | done, 2026-11-26 |
 | B6: the morning Gotify summary: one message a day at `summary.at` (owner's time zone, the one of the security digest), read from the verdicts, one line per machine, the controls to watch and the incidents resolved since the start (three of each at most); rings only when a machine is critical; told once a day, tried again when Gotify does not answer; nothing without a verdict, the first pass of a fresh install only notes the day; no new writer (a day in the notification state) | done, 2026-11-26 |
+| D1: the capacity of the data disks told at once (2026-12-05), after the incident of 4 to 5 December (`/media/Video` from 90 % to full in about 11 hours, the first message being the summary of 08:00): `vigil.disk_notify` reads the disks at each pass (15 minutes) and tells Gotify, once each, when the level of a disk rises (alert, then critical, which rings) and when it is back to normal; thresholds in percent and in GB free, a rule for a disk that would be full within 6 hours, and a hysteresis (§ 8); the levels and the latest readings are kept in the notification state, no new writer | done, 2026-12-05 |

@@ -1205,11 +1205,14 @@ l'identifiant et le mot de passe sur `/metrics`. `boot_check --suggest` affiche
 
 **La qualité d'AIStack.** En haut de la page, une petite section mesure AIStack lui-même, jamais ton hôte : combien d'appels au moteur IA en `quality_days` jours (7 par défaut), combien ont répondu, la durée médiane et la plus longue ; combien d'anomalies sont sans explication pour l'instant ; combien de temps a duré le dernier passage, attente du moteur comprise. Rien n'est écrit pour cela : la page lit le journal des appels du moteur (qui ne garde jamais une question ni une réponse) et le dernier verdict. Avec moins de `quality_min_calls` appels (5), elle dit qu'elle ne peut pas juger au lieu d'afficher un taux fait de deux appels. Cela ne change jamais un verdict. Un moteur local lent est un signal : un passage laisse 300 s au moteur (la vigie arrête un passage entier à 420 s), et trois explications de 90 s dépassent ce budget, la dernière attend alors le passage suivant.
 
+**La place des disques, dite tout de suite.** Un disque qui se remplit en quelques heures ne peut pas attendre le résumé de 08:00 : la vigie lit donc les disques de données à chaque passage (toutes les 15 minutes) et envoie un message Gotify quand le niveau d'un disque monte, une seule fois, puis un autre quand il est revenu à la normale. *Alerte* (le message s'affiche) : à `data_disk_percent` (90 %) ou plus, ou à `data_disk_free_gb` (200 Go) libres ou moins (seulement pour un disque d'au moins quatre fois cette taille : un volume de 50 Go n'est jamais « sous 200 Go libres »), ou plein d'ici `data_disk_rate_hours` (6) heures au rythme des deux dernières heures quand il reste moins de `data_disk_rate_free_gb` (300) Go. *Critique* (le message sonne) : à `data_disk_critical_percent` (97 %) ou plus, ou à `data_disk_critical_free_gb` (100 Go) libres ou moins. *Retour à la normale* : sous `data_disk_recovery_percent` (85 %) et au-dessus de `data_disk_recovery_free_gb` (250 Go) libres ; entre les deux, rien n'est redit. C'est la seule exception à la règle qu'un constat des contrôles ne sonne jamais seul. `data_disk_alerts: false` coupe ces messages (le résumé du matin reste). Un Gotify qui ne répond pas est réessayé au passage suivant.
+
 **Le résumé du matin.** À l'heure de `summary.at` (08:00 par défaut, dans le
 fuseau du condensé de sécurité), et seulement à ce moment, la vigie envoie un
 message Gotify : pour chaque machine, depuis combien de temps tout va bien ou ce
 qui est à surveiller, et ce qui a échoué depuis le démarrage puis s'est
-résolu, trois de chaque au plus. Un constat des contrôles ne sonne jamais seul.
+résolu, trois de chaque au plus. Un constat des contrôles ne sonne jamais seul, sauf la place des disques de
+données (voir « La place des disques, dite tout de suite »).
 Le message ne sonne que si une machine est critique, et il part une fois par
 jour : un Gotify qui ne répond pas est réessayé au passage suivant.
 `summary: enabled: false` le coupe. Rien n'est envoyé tant qu'il n'y a pas de

@@ -79,6 +79,18 @@ Alert at **90% occupied**.
   loopback mounts (`/snap/*`, always at or near 100% by construction) — excluded, not
   real capacity to track.
 
+## Data-disk alerts of the vigil (ADR-0032 § 8)
+
+The percentage thresholds above are read by the `storage` control and shown in
+the cockpit. The vigil also tells Gotify at once when a data disk crosses a
+level; those thresholds are declared in `boot_checks.yml` (`data_disk_percent`,
+`data_disk_free_gb`, `data_disk_critical_percent`, `data_disk_critical_free_gb`,
+`data_disk_recovery_percent`, `data_disk_recovery_free_gb`,
+`data_disk_rate_hours`, `data_disk_rate_free_gb`), not here, and a threshold in
+GB free only judges a disk of at least four times that size. The two sets are
+independent: the percentage declared here for a disk does not change when the
+vigil tells it.
+
 ## What this register does not do
 
 It does not collect a reading. No provider exists yet that reads volume occupancy —

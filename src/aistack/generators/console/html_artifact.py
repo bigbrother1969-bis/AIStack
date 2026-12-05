@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from aistack.contracts.console_link import ConsoleLink
+from aistack.contracts.disk_gauge import DiskGauge
 from aistack.contracts.health_score import HealthScore
 from aistack.contracts.technical_debt_score import TechnicalDebtScore
 from aistack.generators.history import write_artifact_with_history
@@ -38,6 +39,7 @@ class ConsoleHtmlArtifactGenerator:
         lang: str | None = None,
         identity: ConsoleIdentity | None = None,
         version: str | None = None,
+        disks: tuple[DiskGauge, ...] | None = None,
     ) -> Path:
         content = render_html(
             links,
@@ -49,6 +51,7 @@ class ConsoleHtmlArtifactGenerator:
             lang=lang,
             identity=identity,
             version=declared_version() if version is None else version,
+            disks=disks,
         )
         write_artifact_with_history(content, output_path)
 

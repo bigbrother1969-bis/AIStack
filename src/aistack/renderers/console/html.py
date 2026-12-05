@@ -9,6 +9,7 @@ from aistack.contracts.health_score import (
     TO_WATCH,
     HealthScore,
 )
+from aistack.contracts.disk_gauge import DiskGauge
 from aistack.contracts.technical_debt_score import TechnicalDebtScore
 from aistack.health.cockpit import HealthCockpit, HealthDomain
 from aistack.health.labels import bucket_label, domain_label
@@ -21,6 +22,7 @@ from aistack.i18n import (
 )
 from aistack.console.identity import ConsoleIdentity
 from aistack.renderers.assets import LOCKUP_DATA_URI, MARK_DATA_URI
+from aistack.renderers.console.disks import render_disk_gauges
 from aistack.renderers.console.pages import GHE_PATH, HELP_PATH, LEGAL_PATH, LICENSE_PATH
 from aistack.renderers.nav import PAGE_NAV_STYLE, render_page_nav
 from aistack.renderers.text import domain_slug, escape_text
@@ -46,6 +48,7 @@ def render_html(
     languages: Languages | None = None,
     identity: ConsoleIdentity | None = None,
     version: str = "",
+    disks: tuple[DiskGauge, ...] | None = None,
 ) -> str:
     """Render the console: the declared `ConsoleLink`s as one self-contained page.
 
@@ -68,6 +71,8 @@ def render_html(
     declared = languages if languages is not None else default_languages()
 
     link_groups_html = _render_link_groups(links, t)
+    # The data disks (ADR-0032, D2): nothing when not given, a note when none was measured.
+    disks_html = render_disk_gauges(disks, t) if disks is not None else ""
     cartouche_html = (
         _render_health_cartouche(
             cockpit, score, score_note, technical_debt_score, technical_debt_note, t
@@ -97,7 +102,7 @@ def render_html(
 </aside>
 <div class="console-content">
 {cartouche_html}
-
+{disks_html}
 <main class="links">
 {link_groups_html}
 </main>
@@ -560,5 +565,26 @@ a.badge:hover { filter: brightness(0.96); text-decoration: underline; }
 }
 .cartouche-boot { margin: .4rem 0; }
 .cartouche-link { font-size: .85rem; text-decoration: none; color: #16335c; }
-.cartouche-link:hover { text-decoration: underline; }\
+.cartouche-link:hover { text-decoration: underline; }
+.disk-gauges {
+  border: 1px solid #dde4ed; border-radius: 8px; padding: 1rem 1.2rem;
+  margin-bottom: 1.4rem; background: #ffffff;
+}
+.gauge-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem; margin-top: .8rem;
+}
+.gauge-head { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; font-size: .92rem; }
+.gauge-name { font-weight: 600; color: #16335c; }
+.gauge-value { margin-left: auto; font-weight: 600; }
+.gauge-bar {
+  height: .7rem; margin: .4rem 0; border-radius: 999px; background: #eef0f3; overflow: hidden;
+}
+.gauge-fill { height: 100%; border-radius: 999px; }
+.gauge-normal .gauge-fill { background: #1f6d43; }
+.gauge-alert .gauge-fill { background: #8a6100; }
+.gauge-critical .gauge-fill { background: #9c2b2b; }
+.gauge-foot { display: flex; justify-content: space-between; gap: .6rem; flex-wrap: wrap; font-size: .82rem; color: #5b6b7d; }
+.gauge-trend { font-weight: 600; }
+.gauge-note { margin: .6rem 0 0; font-size: .9rem; color: #5b6b7d; }\
 """

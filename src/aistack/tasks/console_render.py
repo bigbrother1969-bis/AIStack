@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import socket
+from datetime import datetime, timezone
 from pathlib import Path
 
 from aistack.ai_runtime.policy import current_policy
@@ -19,6 +20,7 @@ from aistack.i18n.pages import page_file
 from aistack.instance.yaml import load_instance_config_yaml
 from aistack.kernel.execution import Observation, ObservationContext, Request
 from aistack.kernel.registries.provider_registry import ProviderRegistry
+from aistack.vigil.disk_gauges import read_gauges
 
 SHIPPED_CONSOLE_LINKS = Path(__file__).resolve().parents[1] / "console" / "definitions" / "console_links.yml"
 DEFAULT_CONSOLE_LINKS = configured(SHIPPED_CONSOLE_LINKS)
@@ -89,6 +91,8 @@ class ConsoleRenderTask:
         links_count = 0
         instance = load_instance_config_yaml(domains.SOURCES.instance_config)
         policy = current_policy()
+        # The data disks as the thresholds of the alert judge them (ADR-0032, D2); none when they cannot be read.
+        disks = read_gauges(generated_dir, datetime.now(timezone.utc))
 
         for language in languages.available:
             links = load_console_links_yaml(
@@ -114,6 +118,7 @@ class ConsoleRenderTask:
                 technical_debt_note=debt_score_note,
                 lang=language.code,
                 identity=load_console_identity(lang=language.code, languages=languages),
+                disks=disks,
             )
             written.append(output_path.name)
 

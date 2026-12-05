@@ -199,6 +199,13 @@ RULES: tuple[tuple[str, str], ...] = (
     ("frieze_control", r"(?P<when>\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC — (?P<control>.+): began to fail"),
     ("excerpt_basis", r"(?P<n>\d+) log line\(s\) of (?P<name>\S+) kept \((?P<a>\d+) read\)"),
     ("frieze_more", r"(?P<n>\\d+) earlier event\\(s\\) not shown"),
+    ("downloads_none", r"no download folder declared"),
+    ("downloads_ignored", r"download findings are ignored"),
+    ("downloads_head_ok", r"(?P<files>\d+) file\(s\) read, no duplicate, nothing waiting for more than (?P<hours>\d+) h, no executable"),
+    ("downloads_head", r"(?P<files>\d+) file\(s\) read: (?P<dup>\d+) duplicate\(s\) \((?P<dupgb>[\d.]+) GB\), (?P<wait>\d+) waiting for more than (?P<hours>\d+) h \((?P<waitgb>[\d.]+) GB\), (?P<exe>\d+) executable\(s\)"),
+    ("downloads_exe_line", r"executable: (?P<name>.+)"),
+    ("downloads_dup_line", r"duplicate: (?P<name>.+) \((?P<gb>[\d.]+) GB\)"),
+    ("downloads_wait_line", r"(?P<name>.+): (?P<n>\d+) file\(s\) waiting, (?P<gb>[\d.]+) GB, the oldest for (?P<days>\d+) day\(s\)"),
     ("not_read", r"not read: (?P<reason>.+)"),
 )
 

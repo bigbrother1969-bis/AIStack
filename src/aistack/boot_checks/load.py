@@ -7,7 +7,6 @@ from typing import Any
 
 import yaml
 
-from aistack.boot_checks.expiry import DOMAIN, HOST
 from aistack.boot_checks.definition import (
     CIRCUMSTANCES,
     DEFAULT_CATALOGUE,
@@ -17,6 +16,7 @@ from aistack.boot_checks.definition import (
     SEVERITIES,
     BootChecksDefinition,
 )
+from aistack.boot_checks.expiry import DOMAIN, HOST
 
 _CLOCK = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
@@ -70,6 +70,12 @@ def load_boot_checks_yaml(path: Path) -> BootChecksDefinition:
         data_disk_rate_free_gb=_positive_int(data, "data_disk_rate_free_gb", defaults.data_disk_rate_free_gb, label),
         usage_points=_paths(data.get("usage_points"), f"{label}: usage_points"),
         usage_days=_positive_int(data, "usage_days", defaults.usage_days, label),
+        downloads=_paths(data.get("downloads"), f"{label}: downloads"),
+        downloads_libraries=_paths(data.get("downloads_libraries"), f"{label}: downloads_libraries"),
+        downloads_waiting_hours=_positive_int(data, "downloads_waiting_hours", defaults.downloads_waiting_hours, label),
+        downloads_min_mb=_positive_int(data, "downloads_min_mb", defaults.downloads_min_mb, label),
+        downloads_duplicate_gb=_positive_int(data, "downloads_duplicate_gb", defaults.downloads_duplicate_gb, label),
+        downloads_max_files=_positive_int(data, "downloads_max_files", defaults.downloads_max_files, label),
         disk_full_days=_positive_int(data, "disk_full_days", defaults.disk_full_days, label),
         disk_trend_days=_positive_int(data, "disk_trend_days", defaults.disk_trend_days, label),
         disk_trend_min_days=_positive_int(data, "disk_trend_min_days", defaults.disk_trend_min_days, label),

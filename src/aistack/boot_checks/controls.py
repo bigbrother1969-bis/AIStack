@@ -24,17 +24,23 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from aistack.boot_checks.definition import CRITICAL, IGNORE, WARNING, BootChecksDefinition
 from aistack.architecture.beszel_reading import BeszelSystemReading
-from aistack.boot_checks.expiry import Expiry, ExpiryReading
+from aistack.boot_checks.definition import (
+    CRITICAL,
+    IGNORE,
+    WARNING,
+    BootChecksDefinition,
+)
 from aistack.boot_checks.disks import COUNTERS, LINK_COUNTERS, Disk, DiskReading
+from aistack.boot_checks.downloads import GB, DownloadsReading
+from aistack.boot_checks.expiry import Expiry, ExpiryReading
 from aistack.boot_checks.facts import BootFacts
 from aistack.boot_checks.monitor import DOWN, MAINTENANCE, WAITING, MonitorReading
-from aistack.boot_checks.trend import Trend, trend_of
-from aistack.boot_checks.usage import UsageReading
 from aistack.boot_checks.systems import DOWN as SYSTEM_DOWN
 from aistack.boot_checks.systems import UP as SYSTEM_UP
 from aistack.boot_checks.systems import SystemsReading
+from aistack.boot_checks.trend import Trend, trend_of
+from aistack.boot_checks.usage import UsageReading
 
 if TYPE_CHECKING:
     from aistack.boot_checks.recurrence import RecurrenceReading
@@ -707,6 +713,62 @@ def _data_disks(reading: UsageReading | None, definition: BootChecksDefinition, 
     return _passes("data_disks", summary)
 
 
+def _downloads(reading: DownloadsReading | None, definition: BootChecksDefinition) -> Result | None:
+    """The download folders (D3): a duplicate of an import, a file nobody imported, or an executable is to watch or to fix."""
+
+    if reading is None:
+        return None
+
+    if not reading.declared:
+        return _skipped("downloads", "no download folder declared")
+
+    if reading.reason:
+        return Result("downloads", UNKNOWN, f"not read: {reading.reason}")
+
+    hours = definition.downloads_waiting_hours
+    duplicated = sum(size for _, size in reading.duplicates)
+    waiting = sum(group.size for group in reading.waiting)
+    quiet = not reading.duplicates and not reading.waiting and not reading.executables
+
+    if quiet:
+        summary = f"{reading.files} file(s) read, no duplicate, nothing waiting for more than {hours} h, no executable"
+    else:
+        summary = (
+            f"{reading.files} file(s) read: {len(reading.duplicates)} duplicate(s) ({duplicated / GB:.1f} GB), "
+            f"{sum(group.files for group in reading.waiting)} waiting for more than {hours} h ({waiting / GB:.1f} GB), "
+            f"{len(reading.executables)} executable(s)"
+        )
+
+    lines = (
+        tuple(f"executable: {name}" for name in reading.executables[:5])
+        + tuple(f"duplicate: {name} ({size / GB:.1f} GB)" for name, size in reading.duplicates[:5])
+        + tuple(
+            f"{group.folder}: {group.files} file(s) waiting, {group.size / GB:.1f} GB, the oldest for {int(group.oldest_hours // 24)} day(s)"
+            for group in reading.waiting
+        )
+    )
+    raised = (
+        ("downloads_executable", bool(reading.executables)),
+        ("downloads_duplicates", duplicated >= definition.downloads_duplicate_gb * GB and bool(reading.duplicates)),
+        ("downloads_waiting", bool(reading.waiting)),
+    )
+    failures = []
+
+    for finding, flag in raised:
+        failed = _fails("downloads", finding, summary, lines, definition, True) if flag else None
+
+        if failed is not None:
+            failures.append(failed)
+
+    if failures:
+        return max(failures, key=lambda failed: failed.status == CRITICAL)
+
+    if any(flag for _, flag in raised):
+        return _skipped("downloads", "download findings are ignored")
+
+    return _passes("downloads", summary)
+
+
 def _copies(facts: BootFacts, definition: BootChecksDefinition, now: datetime) -> Result:
     """
     The copies the owner declared (O6): a backup folder, a rescue image, a folder of snapshots. A copy whose newest file
@@ -904,6 +966,7 @@ def evaluate(
     restore: RestoreReading | None = None,
     expiry: ExpiryReading | None = None,
     recurrence: RecurrenceReading | None = None,
+    downloads: DownloadsReading | None = None,
 ) -> list[Result]:
     """Every control of the base set, in a stable order."""
 
@@ -920,6 +983,7 @@ def evaluate(
     results.append(_systems(systems, definition))
     results.append(_disk_trend(systems, definition, now))
     results.append(_data_disks(usage, definition, now))
+    results.append(_downloads(downloads, definition))
     results.append(_reading("storage", "storage_low", "storage", storage, definition, settled))
     results.append(_reading("backup", "backup_late", "backup", backup, definition, settled))
     results.append(_copies(facts, definition, now))

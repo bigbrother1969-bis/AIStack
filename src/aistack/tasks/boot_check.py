@@ -11,31 +11,56 @@ from typing import Any
 
 import yaml
 
-from aistack.boot_checks.catalogue import circumstances, evaluate_extra, settled_since
-from aistack.boot_checks.choice import ASK_SECONDS, Ask, Choice, decide, wants_engine
-from aistack.boot_checks.excerpts import excerpts_for
-from aistack.boot_checks.explain import explain, markers, standing
-from aistack.boot_checks.controls import Reading, RestoreGap, RestoreReading, evaluate, evaluate_companion
-from aistack.boot_checks.definition import BootChecksDefinition
-from aistack.boot_checks.expiry import ExpiryReading, read_expiries
-from aistack.boot_checks.facts import BootFacts, read_facts_file
-from aistack.boot_checks.load import load_boot_checks_yaml
-from aistack.boot_checks.disks import DiskReading, read_disks
-from aistack.boot_checks.monitor import MonitorReading, read_monitors
-from aistack.boot_checks.systems import SystemsReading, read_systems
-from aistack.boot_checks.usage import UsageReading, read_samples, series
-from aistack.boot_checks.report import EXIT, companion_suggestion, describe, suggestion
-from aistack.boot_checks.frieze import Moment, before, declaration_moments, docker_moments, host_moments, journal_moments, start_moment, window_start
-from aistack.boot_checks.history import Retention, read_history
-from aistack.boot_checks.recurrence import RecurrenceReading, read_recurrence
-from aistack.boot_checks.state import Incident, Verdict, judge, judge_silent, read_verdict, unknown, write_usage, write_verdict
 from aistack.api_keys import read_store
 from aistack.architecture.yaml import load_infrastructure_topology_yaml
+from aistack.boot_checks.catalogue import circumstances, evaluate_extra, settled_since
+from aistack.boot_checks.choice import ASK_SECONDS, Ask, Choice, decide, wants_engine
+from aistack.boot_checks.controls import (
+    Reading,
+    RestoreGap,
+    RestoreReading,
+    evaluate,
+    evaluate_companion,
+)
+from aistack.boot_checks.definition import BootChecksDefinition
+from aistack.boot_checks.disks import DiskReading, read_disks
+from aistack.boot_checks.downloads import read_downloads
+from aistack.boot_checks.excerpts import excerpts_for
+from aistack.boot_checks.expiry import ExpiryReading, read_expiries
+from aistack.boot_checks.explain import explain, markers, standing
+from aistack.boot_checks.facts import BootFacts, read_facts_file
+from aistack.boot_checks.frieze import (
+    Moment,
+    before,
+    declaration_moments,
+    docker_moments,
+    host_moments,
+    journal_moments,
+    start_moment,
+    window_start,
+)
+from aistack.boot_checks.history import Retention, read_history
+from aistack.boot_checks.load import load_boot_checks_yaml
+from aistack.boot_checks.monitor import MonitorReading, read_monitors
+from aistack.boot_checks.recurrence import RecurrenceReading, read_recurrence
+from aistack.boot_checks.report import EXIT, companion_suggestion, describe, suggestion
+from aistack.boot_checks.state import (
+    Incident,
+    Verdict,
+    judge,
+    judge_silent,
+    read_verdict,
+    unknown,
+    write_usage,
+    write_verdict,
+)
+from aistack.boot_checks.systems import SystemsReading, read_systems
+from aistack.boot_checks.usage import UsageReading, read_samples, series
 from aistack.config import PACKAGE_ROOT, configured
 from aistack.history import every_version
 from aistack.hosts.records import TracedHost, load_hosts_declaration, read_all
-from aistack.providers.docker.events_history import read_recent_docker_events
 from aistack.kernel.execution import Observation, ObservationContext, Request
+from aistack.providers.docker.events_history import read_recent_docker_events
 
 DEFAULT_GENERATED_DIR = "reports/generated"
 DEFAULT_TOPOLOGY = configured(PACKAGE_ROOT / "architecture" / "definitions" / "infrastructure_topology.yml")
@@ -121,7 +146,7 @@ class BootCheckTask:
                 previous = read_verdict(generated_dir)
                 ask = _engine(payload)
                 settled = settled_since(facts, definition, now)
-                base = evaluate(facts, definition, now, storage, backup, monitors, _disks(generated_dir), _systems(generated_dir), _usage(generated_dir, definition, now), _restore(now) if payload.get("cockpit", True) else None, _expiry(definition) if payload.get("cockpit", True) else None, _recurrence(generated_dir, definition, now))
+                base = evaluate(facts, definition, now, storage, backup, monitors, _disks(generated_dir), _systems(generated_dir), _usage(generated_dir, definition, now), _restore(now) if payload.get("cockpit", True) else None, _expiry(definition) if payload.get("cockpit", True) else None, _recurrence(generated_dir, definition, now), read_downloads(definition, now))
 
                 # One budget for everything asked of the engine: the vigil stops a pass at 300 s.
                 deadline = time.monotonic() + ASK_SECONDS

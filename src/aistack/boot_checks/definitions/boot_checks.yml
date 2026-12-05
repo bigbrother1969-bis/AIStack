@@ -96,6 +96,19 @@ data_disk_recovery_free_gb: 250
 data_disk_rate_hours: 6
 data_disk_rate_free_gb: 300
 usage_days: 60
+# The download folders (D3, ADR-0032): the folders of finished downloads, and the libraries they are imported into
+# (a copy with the exact size of a library file is a duplicate; a file of one link nobody imported for
+# `downloads_waiting_hours` is waiting; an executable is to fix). Read only, nothing is ever deleted. Without
+# `downloads`, the control is skipped and says so. To declare, for example:
+#   downloads:
+#     - /media/Video/Downloads/arrstack/data/downloads/completed
+#   downloads_libraries:
+#     - /media/Video/Films
+#     - /media/Video/Series
+downloads_waiting_hours: 72
+downloads_min_mb: 100
+downloads_duplicate_gb: 1
+downloads_max_files: 200000
 # usage_points:
 #   - /media/Data
 
@@ -175,6 +188,9 @@ severity:
   disk_full_soon: warning
   data_disk_full: warning
   data_disk_soon: warning
+  downloads_executable: critical
+  downloads_duplicates: warning
+  downloads_waiting: warning
   companion_unreachable: critical
   companion_throttled: warning
   copy_late: warning

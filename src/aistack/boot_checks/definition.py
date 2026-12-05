@@ -34,6 +34,9 @@ FINDINGS = (
     "disk_full_soon",
     "data_disk_full",
     "data_disk_soon",
+    "downloads_executable",
+    "downloads_duplicates",
+    "downloads_waiting",
     "companion_unreachable",
     "companion_throttled",
     "database_recovery",
@@ -87,6 +90,9 @@ DEFAULT_SEVERITY = {
     "disk_full_soon": WARNING,
     "data_disk_full": WARNING,
     "data_disk_soon": WARNING,
+    "downloads_executable": CRITICAL,
+    "downloads_duplicates": WARNING,
+    "downloads_waiting": WARNING,
     "companion_unreachable": CRITICAL,
     "companion_throttled": WARNING,
     "database_recovery": WARNING,
@@ -168,6 +174,15 @@ class BootChecksDefinition:
     data_disk_rate_free_gb: int = 300
     usage_points: tuple[str, ...] = ()
     usage_days: int = 60
+    # The download folders (D3): the folders of finished downloads, the libraries they are imported into, how long a
+    # file may wait before it is said, the size under which a file is not judged, the volume of duplicates worth
+    # saying (GB) and the most files read in one pass. No folder declared: the control is skipped.
+    downloads: tuple[str, ...] = ()
+    downloads_libraries: tuple[str, ...] = ()
+    downloads_waiting_hours: int = 72
+    downloads_min_mb: int = 100
+    downloads_duplicate_gb: int = 1
+    downloads_max_files: int = 200000
     disk_trend_days: int = 14
     disk_trend_min_days: int = 7
     # The copies the host unit looks at (O6): label -> the most days that may pass since the newest file of that copy was made.

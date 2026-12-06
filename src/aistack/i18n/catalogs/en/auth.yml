@@ -21,9 +21,11 @@ tooltip:
   local_submit: "Open a fallback administrator session"
 forbidden:
   heading: "Access refused"
+  not_advanced: "This screen is for advanced users and AIStack administrators (the aistack_advanced group in Pocket ID). Ask an administrator for access."
   not_admin: "This action is for AIStack administrators (the aistack_admins group in Pocket ID, or the fallback administrator). Your profile may read, not act."
 profile:
   admin: "Administrator"
+  advanced: "Advanced (extended read)"
   user: "User (read only)"
 method:
   oidc: "Pocket ID"

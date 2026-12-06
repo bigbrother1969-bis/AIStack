@@ -72,6 +72,7 @@ SIMPLE_CONSOLE_PATH = "/simple"
 LOCAL_SUBJECT = "local-admin"
 
 ADMIN = "admin"
+ADVANCED = "advanced"
 USER = "user"
 
 # Why a sign-in was refused goes to the service's journal
@@ -160,17 +161,24 @@ def current_session(request: Request) -> Session | None:
     return session
 
 
-def profile_of(session: Session | None, admin_group: str) -> str | None:
-    """`admin`, `user`, or `None` for nobody (ADR-0014 § 1)."""
+def profile_of(session: Session | None, admin_group: str, advanced_group: str = "") -> str | None:
+    """`admin`, `advanced`, `user`, or `None` for nobody (ADR-0014 § 1, ADR-0038)."""
 
     if session is None:
         return None
     if session.method == LOCAL or admin_group in session.groups:
         return ADMIN
+    if advanced_group and advanced_group in session.groups:
+        return ADVANCED
     return USER
 
 
-def resolved_profile(session: Session | None, admin_group: str, profiles: ProfileStore | None) -> str | None:
+def resolved_profile(
+    session: Session | None,
+    admin_group: str,
+    profiles: ProfileStore | None,
+    advanced_group: str = "",
+) -> str | None:
     """`admin`, `user`, or `None`, with an individual profile assignment
     (ADR-0034) taking priority over the Pocket ID group or the local
     fallback account — the order the owner decided at GP0: individual
@@ -183,14 +191,16 @@ def resolved_profile(session: Session | None, admin_group: str, profiles: Profil
         override = profiles.profile_for(session.email)
         if override == REVOKED:
             return None
-        if override in (ADMIN, USER):
+        if override in (ADMIN, ADVANCED, USER):
             return override
-    return profile_of(session, admin_group)
+    return profile_of(session, admin_group, advanced_group)
 
 
 def current_profile(request: Request) -> str | None:
     authentication = _auth(request)
-    return resolved_profile(current_session(request), authentication.definition.admin_group, authentication.profiles)
+    definition = authentication.definition
+
+    return resolved_profile(current_session(request), definition.admin_group, authentication.profiles, definition.advanced_group)
 
 
 def _landing(authentication: Authentication, identifier: str, requested_next: str) -> str:
@@ -348,7 +358,26 @@ async def require_user_action(request: Request) -> None:
         raise Refused("auth.error.csrf")
 
 
+_RANK = {USER: 0, ADVANCED: 1, ADMIN: 2}
+
+
+def at_least(profile: str | None, minimum: str) -> bool:
+    """Whether a profile is the minimum or above it (user < advanced < admin); nobody is below all."""
+
+    return _RANK.get(profile or "", -1) >= _RANK[minimum]
+
+
+def require_advanced(request: Request) -> None:
+    """Read of a screen kept for advanced users and administrators (ADR-0038): nobody signs in, a user is refused."""
+
+    if current_session(request) is None:
+        raise SignInRequired(_came_from(request))
+    if not at_least(current_profile(request), ADVANCED):
+        raise Refused("auth.forbidden.not_advanced")
+
+
 SIGNED_IN_ONLY = Depends(require_signed_in)
+ADVANCED_READ = Depends(require_advanced)
 USER_ACTION = Depends(require_user_action)
 ADMIN_ACTION = Depends(require_admin_action)
 

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from aistack.config import configured
-
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,10 +9,13 @@ from typing import Any
 
 import yaml
 
+from aistack.config import configured
+
 DEFAULT_DEFINITION = configured(Path(__file__).resolve().parent / "definitions" / "authentication.yml")
 
 CALLBACK_PATH = "/auth/callback"
 AFTER_LOGOUT_PATH = "/console.html"
+DEFAULT_ADVANCED_GROUP = "aistack_advanced"
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,8 @@ class AuthenticationDefinition:
     admin_group: str
     session_idle_hours: float
     session_absolute_days: float
+    # The group of advanced users (ADR-0038); absent from an older file, it takes the default.
+    advanced_group: str = DEFAULT_ADVANCED_GROUP
 
     @property
     def redirect_uri(self) -> str:
@@ -85,6 +88,7 @@ def load_authentication_yaml(path: Path = DEFAULT_DEFINITION) -> AuthenticationD
         admin_group=str(data["admin_group"]),
         session_idle_hours=float(data["session_idle_hours"]),
         session_absolute_days=float(data["session_absolute_days"]),
+        advanced_group=str(data.get("advanced_group") or DEFAULT_ADVANCED_GROUP),
     )
 
 

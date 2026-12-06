@@ -17,14 +17,14 @@ from urllib.parse import quote
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
-from aistack.authentication.profiles import ADMIN, REVOKED, USER
+from aistack.authentication.profiles import ADMIN, ADVANCED, REVOKED, USER
 from aistack.i18n import Translator
 from aistack.renderers.text import escape_text
 from aistack.web.authentication import (
     ADMIN_ACTION,
     Authentication,
-    current_session,
     assign_account,
+    current_session,
     revoke_account,
 )
 from aistack.web.exposure import PUBLIC
@@ -40,7 +40,7 @@ NOTICES = {
     "revoked": "auth.profiles.notice.revoked",
     "empty": "auth.profiles.notice.empty",
 }
-_PROFILE_LABELS = {ADMIN: "auth.profile.admin", USER: "auth.profile.user"}
+_PROFILE_LABELS = {ADMIN: "auth.profile.admin", ADVANCED: "auth.profile.advanced", USER: "auth.profile.user"}
 
 _INPUT = "min-height:32px;padding:0 .5rem;border:1px solid #c6d0dc;border-radius:6px;font-size:.85rem;min-width:14rem;box-sizing:border-box"
 _SELECT = "min-height:32px;padding:0 .3rem;border:1px solid #c6d0dc;border-radius:6px;font-size:.85rem"
@@ -188,7 +188,7 @@ def _back(notice: str, identifier: str = "") -> RedirectResponse:
 @router.post(ASSIGN_PATH, include_in_schema=False, dependencies=[ADMIN_ACTION])
 def assign(request: Request, identifier: str = Form(""), profile: str = Form("")) -> Response:
     identifier = identifier.strip()
-    if not identifier or profile not in (ADMIN, USER):
+    if not identifier or profile not in (ADMIN, ADVANCED, USER):
         return _back("empty", identifier)
     session = current_session(request)
     by = (session.name or session.subject) if session is not None else ""

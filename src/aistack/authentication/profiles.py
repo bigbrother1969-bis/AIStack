@@ -26,6 +26,8 @@ SCHEMA_VERSION = 1
 
 ADMIN = "admin"
 USER = "user"
+# Between the two (ADR-0038): reads what a user reads, and the screens kept for those who look after the house.
+ADVANCED = "advanced"
 # Denies access while leaving the Pocket ID account itself untouched
 # (ADR-0034 § 1) — distinct from simply having no row: that falls
 # through to the Pocket ID group instead.

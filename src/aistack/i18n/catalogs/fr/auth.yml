@@ -21,9 +21,11 @@ tooltip:
   local_submit: "Ouvrir une session d'administrateur de secours"
 forbidden:
   heading: "Accès refusé"
+  not_advanced: "Cet écran est réservé aux utilisateurs avancés et aux administrateurs AIStack (groupe aistack_advanced dans Pocket ID). Demande l'accès à un administrateur."
   not_admin: "Cette action est réservée aux administrateurs AIStack (groupe aistack_admins dans Pocket ID, ou l'administrateur de secours). Ton profil permet de consulter, pas d'agir."
 profile:
   admin: "Administrateur"
+  advanced: "Avancé (consultation étendue)"
   user: "Utilisateur (consultation)"
 method:
   oidc: "Pocket ID"

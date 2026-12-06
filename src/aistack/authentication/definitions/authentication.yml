@@ -10,6 +10,10 @@
 #
 # `admin_group`: the provider's group whose members are administrators
 # (its name, not its display name).
+#
+# `advanced_group`: the group of advanced users (ADR-0038), who read what an
+# administrator reads without being able to change it. Optional: without it,
+# `aistack_advanced`. A profile can also be given to one account in Settings.
 
 issuer: "https://id.example.org"
 public_base_url: "https://aistack.example.org"
@@ -18,5 +22,6 @@ client_id_env: AISTACK_OIDC_CLIENT_ID
 client_secret_env: AISTACK_OIDC_CLIENT_SECRET
 local_admin_env: AISTACK_WEB_ADMIN_SCRYPT
 admin_group: aistack_admins
+advanced_group: aistack_advanced
 session_idle_hours: 8
 session_absolute_days: 7

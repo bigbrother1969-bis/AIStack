@@ -118,6 +118,13 @@ house. It replaces the catalogue of cards of § 4.
 - **Reading only.** The table decides who may see a screen. An action keeps its
   own right (`USER_ACTION`, `ADMIN_ACTION`), whatever the table says of the
   screen that offers it.
+- **The guard.** `screen_access(id)` (`aistack.web.access`) is the route
+  dependency that asks the table. Someone with no session is sent to sign in,
+  unless the table opens the entry to everyone; a profile the table does not
+  open it to is refused with the reason in their language. The table is read
+  again only when `cmdb_probe_targets.yml` or `access_owner.yml` changes; a file
+  that cannot be read falls back on what AIStack ships, and never shuts the
+  owner out. It replaces `SIGNED_IN_ONLY` on every screen of the catalogue.
 
 ## Consequences
 
@@ -135,7 +142,7 @@ house. It replaces the catalogue of cards of § 4.
 |---|---|
 | B0 — the `advanced` profile, its group, the right to read and this decision | done — 2026-12-06 |
 | B1 — the access table: the catalogue of screens, the services of the house, the owner's choices, the limit fixed by the code, and the test that the catalogue and the routers name the same screens | done — 2026-12-06 |
-| B2 — the guard that asks the table, the screens read by the local network kept for `advanced` and above | planned |
+| B2 — the guard that asks the table, the screens read by the local network kept for `advanced` and above | done — 2026-12-06 |
 | B3 — the settings page "Access by profile": ticking, governed write, record of changes | planned |
 | B4 — the three homepages, made from the table | planned |
 | B5 — the three consoles, made from the table | planned |

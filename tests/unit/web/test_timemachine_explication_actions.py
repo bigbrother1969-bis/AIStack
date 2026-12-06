@@ -20,7 +20,7 @@ from aistack.i18n import Language, Languages
 from aistack.web.app import create_app
 from aistack.web.exposure import Listeners
 from tests.unit.timemachine_sample import build_sample_graph, sample_tree
-from tests.unit.web_signed_in import as_user, signed_in
+from tests.unit.web_signed_in import as_advanced, signed_in
 
 LISTENERS = Listeners(public_port=8183, lan_port=8186)
 LANGUAGES = Languages(reference="fr", available=(Language("fr", "Français"), Language("en", "English")))
@@ -61,7 +61,7 @@ def test_an_administrator_gets_the_three_forms_each_with_the_session_s_token(gen
 
 
 def test_a_user_reads_the_versions_and_gets_no_form(generated: Path):
-    text = as_user(client(generated)).get(page("booklore_db")).text
+    text = as_advanced(client(generated)).get(page("booklore_db")).text
 
     assert "nightly scan" in text
     assert "<form method=\"post\"" not in text
@@ -174,7 +174,7 @@ def test_the_list_shows_every_subject_with_an_explication_and_filters_by_status(
 
 
 def test_the_list_answers_without_any_explication_and_without_a_graph(tmp_path: Path):
-    reply = as_user(client(tmp_path)).get("/timemachine/explications?lang=en")
+    reply = as_advanced(client(tmp_path)).get("/timemachine/explications?lang=en")
 
     assert reply.status_code == 200
     assert "No explication recorded." in reply.text

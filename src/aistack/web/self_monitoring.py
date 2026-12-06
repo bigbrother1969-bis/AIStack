@@ -19,19 +19,28 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from aistack.ai_runtime.reasoning_history import record_ai_reasoning
-from aistack.i18n import Translator
-from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
+from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER, Translator
 from aistack.i18n.web import PageLanguage, page_language
-from aistack.troubleshooting.guide import OPERATIONS, describe_unreachable, run_diagnosis
+from aistack.troubleshooting.guide import (
+    OPERATIONS,
+    describe_unreachable,
+    run_diagnosis,
+)
 from aistack.vigil import self_monitoring
-from aistack.web.authentication import ADMIN, ADMIN_ACTION, SIGNED_IN_ONLY, current_profile, current_session
+from aistack.web.access import screen_access
+from aistack.web.authentication import (
+    ADMIN,
+    ADMIN_ACTION,
+    current_profile,
+    current_session,
+)
 from aistack.web.exposure import PUBLIC
 from aistack.web.templating import templates
 
 PREFIX = "/self-monitoring"
 STATE_PATH = "/self-monitoring/state"
 
-router = APIRouter(dependencies=[PUBLIC, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[PUBLIC, screen_access("self-monitoring")])
 state_router = APIRouter(dependencies=[PUBLIC])
 
 

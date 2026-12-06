@@ -15,11 +15,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.unit.web.test_api_keys_settings import LANGUAGES, LISTENERS
-from tests.unit.web_signed_in import as_user, signed_in
-
 from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
 from aistack.web.app import WebPaths, create_app
+from tests.unit.web.test_api_keys_settings import LANGUAGES, LISTENERS
+from tests.unit.web_signed_in import as_advanced, signed_in
 
 LAN = 8186
 
@@ -187,7 +186,7 @@ def test_a_refused_window_says_why(tmp_path: Path):
 def test_only_an_administrator_can_declare_a_window(tmp_path: Path):
     write_report(tmp_path, [])
     web, engine = client(tmp_path)
-    reader = as_user(TestClient(web.app, base_url=f"http://testserver:{LAN}", follow_redirects=False))
+    reader = as_advanced(TestClient(web.app, base_url=f"http://testserver:{LAN}", follow_redirects=False))
 
     assert reader.post("/security/window", data={"action": "open", "duration": "1h"}).status_code == 403
     assert engine.window == []
@@ -323,7 +322,7 @@ def test_a_finding_that_is_gone_sends_back_to_the_page(tmp_path: Path):
 def test_a_person_who_is_not_an_administrator_can_read_but_not_ask(tmp_path: Path):
     write_report(tmp_path, [one("logs.msi.ssh", "watch")])
     web, engine = client(tmp_path)
-    reader = as_user(TestClient(web.app, base_url=f"http://testserver:{LAN}", follow_redirects=False))
+    reader = as_advanced(TestClient(web.app, base_url=f"http://testserver:{LAN}", follow_redirects=False))
 
     assert reader.get("/security/finding/logs.msi.ssh").status_code == 200
     assert reader.post("/security/finding/logs.msi.ssh/ask").status_code == 403

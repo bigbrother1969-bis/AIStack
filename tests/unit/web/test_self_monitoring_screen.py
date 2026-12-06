@@ -12,7 +12,7 @@ from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
 from aistack.vigil.self_monitoring import record
 from aistack.web.app import WebPaths, create_app
 from tests.unit.web.test_api_keys_settings import LANGUAGES, LISTENERS
-from tests.unit.web_signed_in import as_user, signed_in
+from tests.unit.web_signed_in import as_advanced, as_user, signed_in
 
 NOW = "2026-11-29T12:00:00+00:00"
 
@@ -115,7 +115,7 @@ def test_a_non_admin_never_sees_the_ai_button(tmp_path: Path) -> None:
     record("aistack.cli.console_render", False, "boom", NOW, tmp_path / "self-monitoring.json")
     web, _ = ai_client(tmp_path)
 
-    page = as_user(web).get("/self-monitoring/?lang=en").text
+    page = as_advanced(web).get("/self-monitoring/?lang=en").text
 
     assert "/ask/aistack.cli.console_render" not in page
 

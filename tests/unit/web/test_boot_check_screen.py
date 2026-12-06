@@ -10,11 +10,17 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from aistack.boot_checks.controls import Result
-from aistack.boot_checks.state import Explanation, Incident, Verdict, read_verdict, write_verdict
+from aistack.boot_checks.state import (
+    Explanation,
+    Incident,
+    Verdict,
+    read_verdict,
+    write_verdict,
+)
 from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
 from aistack.web.app import WebPaths, create_app
 from tests.unit.web.test_api_keys_settings import LANGUAGES, LISTENERS
-from tests.unit.web_signed_in import as_user, signed_in
+from tests.unit.web_signed_in import as_advanced, as_user, signed_in
 
 
 def client(tmp_path: Path, port: int = 8186) -> TestClient:
@@ -140,7 +146,7 @@ def test_an_admin_sees_the_ai_button_on_an_anomalous_control_not_on_a_skipped_on
 def test_a_non_admin_never_sees_the_ai_button(tmp_path: Path) -> None:
     write(tmp_path, "warning")
     web, _ = ai_client(tmp_path)
-    page = as_user(web).get("/boot-check/?lang=en").text
+    page = as_advanced(web).get("/boot-check/?lang=en").text
 
     assert "/ask/containers" not in page
 
@@ -333,7 +339,10 @@ def test_the_page_shows_no_pertinence_judged_yet_with_an_empty_reasoning_history
 
 
 def test_the_page_says_the_pertinence_rate_once_rounds_are_judged(tmp_path: Path) -> None:
-    from aistack.ai_runtime.reasoning_history import attach_evaluation, record_ai_reasoning
+    from aistack.ai_runtime.reasoning_history import (
+        attach_evaluation,
+        record_ai_reasoning,
+    )
     from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
     from aistack.contracts.resource_reading import ContainerCpuReading
     from aistack.contracts.runtime_finding import CitedReading, RuntimeFinding
@@ -387,7 +396,7 @@ def test_an_admin_sees_the_apply_button_for_a_failed_unit(tmp_path: Path) -> Non
 
 def test_a_non_admin_never_sees_the_apply_button(tmp_path: Path) -> None:
     write_failed_unit(tmp_path)
-    page = as_user(client(tmp_path)).get("/boot-check/?lang=en").text
+    page = as_advanced(client(tmp_path)).get("/boot-check/?lang=en").text
 
     assert "/boot-check/apply/" not in page
 

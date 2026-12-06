@@ -74,10 +74,10 @@ from aistack.troubleshooting.guide import (
     describe_unreachable,
     run_diagnosis,
 )
+from aistack.web.access import screen_access
 from aistack.web.authentication import (
     ADMIN,
     ADMIN_ACTION,
-    SIGNED_IN_ONLY,
     current_profile,
     current_session,
 )
@@ -90,7 +90,7 @@ PREFIX = "/boot-check"
 HISTORY_SHOWN = 40
 STATE_PATH = "/boot-state"
 
-router = APIRouter(dependencies=[PUBLIC, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[PUBLIC, screen_access("boot-check")])
 state_router = APIRouter(dependencies=[PUBLIC])
 
 

@@ -22,6 +22,7 @@ tooltip:
 forbidden:
   heading: "Accès refusé"
   not_advanced: "Cet écran est réservé aux utilisateurs avancés et aux administrateurs AIStack (groupe aistack_advanced dans Pocket ID). Demande l'accès à un administrateur."
+  not_allowed: "Cet écran n'est pas ouvert à ton profil. Demande l'accès à un administrateur AIStack (groupe aistack_admins dans Pocket ID) : c'est lui qui règle qui voit quoi."
   not_admin: "Cette action est réservée aux administrateurs AIStack (groupe aistack_admins dans Pocket ID, ou l'administrateur de secours). Ton profil permet de consulter, pas d'agir."
 profile:
   admin: "Administrateur"

@@ -9,24 +9,16 @@ exposure and would describe every LAN route on the public port.
 
 from __future__ import annotations
 
-from aistack.config import config_dir, configured
-
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from pathlib import Path
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER, Languages, default_languages
-from aistack.i18n.web import page_language
-from aistack.priority.screen import Discover, discover_containers
-from aistack.kernel.bootstrap import create_kernel
-from aistack.selection.screen import SyncthingStatus, read_syncthing
-from aistack.troubleshooting.findings import CollectFindings, qualified_findings
 from aistack.ai_runtime.call_journal import (
     BOOT_CHECK_DETAIL,
     PORTAL_CHAT,
@@ -36,16 +28,38 @@ from aistack.ai_runtime.call_journal import (
     TROUBLESHOOTING,
     journaled,
 )
+from aistack.api_keys import apply_to_environ, load_api_keys
+from aistack.config import config_dir, configured
+from aistack.i18n import (
+    LANGUAGE_COOKIE,
+    LANGUAGE_PARAMETER,
+    Languages,
+    default_languages,
+)
+from aistack.i18n.web import page_language
+from aistack.instance.data_location import location_file
+from aistack.instance.setup_wizard import apply_sign_in
+from aistack.instance.setup_wizard import probe as setup_probe
+from aistack.instance.yaml.store import load_instance_config_yaml
+from aistack.kernel.bootstrap import create_kernel
 from aistack.portal import chat as portal_chat
-from aistack.troubleshooting.guide import AskAI, ai_destination, ask_managed
+from aistack.priority.screen import Discover, discover_containers
+from aistack.renderers.nav import SESSION_MARKER
+from aistack.selection.screen import SyncthingStatus, read_syncthing
 from aistack.timemachine.screen import ExpiringValue, live_network_tree
 from aistack.timemachine.tree import NetworkTreeNode
+from aistack.troubleshooting.findings import CollectFindings, qualified_findings
+from aistack.troubleshooting.guide import AskAI, ai_destination, ask_managed
+from aistack.web import ai_engines as ai_engines_screen
+from aistack.web import api_keys as api_keys_screen
 from aistack.web import (
     arrivals,
     authentication,
     console,
     first_start,
+    health,
     network_discovery,
+    notifications,
     priority,
     restart_watch,
     selection,
@@ -53,30 +67,20 @@ from aistack.web import (
     timemachine,
     troubleshooting,
 )
-from aistack.instance.yaml.store import load_instance_config_yaml
-from aistack.web.storage import live_storage
-from aistack.web import storage as storage_screen
-from aistack.web import declarations as declarations_screen
-from aistack.web import api_keys as api_keys_screen
-from aistack.api_keys import apply_to_environ, load_api_keys
-from aistack.web import profiles as profiles_screen
-from aistack.web import local_admin_settings as local_admin_screen
-from aistack.web import dock as dock_screen
-from aistack.web import health
-from aistack.web import notifications
-from aistack.web import pending as pending_screen
+from aistack.web import ask as ask_screen
 from aistack.web import boot_check as boot_check_screen
-from aistack.web import self_monitoring as self_monitoring_screen
-from aistack.web import ai_engines as ai_engines_screen
+from aistack.web import declarations as declarations_screen
+from aistack.web import dock as dock_screen
 from aistack.web import footprint as footprint_screen
 from aistack.web import linux_services as linux_services_screen
-from aistack.web import ask as ask_screen
+from aistack.web import local_admin_settings as local_admin_screen
+from aistack.web import pending as pending_screen
+from aistack.web import profiles as profiles_screen
 from aistack.web import security as security_screen
+from aistack.web import self_monitoring as self_monitoring_screen
 from aistack.web import setup_wizard as setup_wizard_screen
-from aistack.instance.setup_wizard import apply_sign_in
-from aistack.instance.setup_wizard import probe as setup_probe
+from aistack.web import storage as storage_screen
 from aistack.web.ai_jobs import AIJobs
-from aistack.instance.data_location import location_file
 from aistack.web.authentication import (
     Authentication,
     Refused,
@@ -88,8 +92,7 @@ from aistack.web.authentication import (
     fill_markers,
 )
 from aistack.web.exposure import Listeners, arrival_port, include
-from aistack.renderers.nav import SESSION_MARKER
-
+from aistack.web.storage import live_storage
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 INSTANCE_CONFIG = configured(PACKAGE_ROOT / "instance" / "definitions" / "instance_config.yml")
@@ -123,6 +126,9 @@ class WebPaths:
     repository_root: Path = config_dir() or PACKAGE_ROOT.parents[1]
     # Where the data is to be moved, chosen from Settings.
     data_location: Path = location_file(config_dir(), PACKAGE_ROOT.parents[1])
+    # The services of the house, and what an administrator chose to show of them and of the screens (ADR-0038).
+    cmdb_probe_targets: Path = configured(PACKAGE_ROOT / "architecture" / "definitions" / "cmdb_probe_targets.yml")
+    access_owner: Path = (config_dir() or PACKAGE_ROOT.parents[1]) / "access_owner.yml"
 
 
 def create_app(

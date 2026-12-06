@@ -21,14 +21,14 @@ from fastapi.responses import HTMLResponse, Response
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
 from aistack.kernel.catalog import Catalog, CatalogItem, catalog_from_dict
-from aistack.web.authentication import SIGNED_IN_ONLY
+from aistack.web.access import screen_access
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
 PREFIX = "/linux-services"
 CATALOG_FILE = "linux-services-catalog.json"
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("linux-services")])
 
 
 def _language(request: Request) -> PageLanguage:

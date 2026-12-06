@@ -99,9 +99,9 @@ from aistack.troubleshooting.guide import (
     run_diagnosis,
 )
 from aistack.vigil.notify import read_state
+from aistack.web.access import screen_access
 from aistack.web.authentication import (
     ADMIN,
-    SIGNED_IN_ONLY,
     USER_ACTION,
     current_profile,
     current_session,
@@ -133,7 +133,7 @@ PREFIX = "/simple"
 # Like Architecture and the Health cockpit (ADR-0014 § 5), not like the
 # bare console: this screen shows the same infrastructure status
 # (security, backups, disk, updates), so it needs a session too.
-router = APIRouter(dependencies=[PUBLIC, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[PUBLIC, screen_access("simple")])
 
 # The domains whose button asks the AI Runtime (CN4); "updates" is not
 # one of them — it links to the dock instead (see module docstring).

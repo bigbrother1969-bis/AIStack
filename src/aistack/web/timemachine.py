@@ -44,13 +44,19 @@ from aistack.timemachine.screen import (
     stream_list,
     tree_context,
 )
-from aistack.web.authentication import ADMIN, ADMIN_ACTION, SIGNED_IN_ONLY, current_profile, current_session
+from aistack.web.access import screen_access
+from aistack.web.authentication import (
+    ADMIN,
+    ADMIN_ACTION,
+    current_profile,
+    current_session,
+)
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
 PREFIX = "/timemachine"
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("timemachine")])
 
 
 def _language(request: Request) -> PageLanguage:

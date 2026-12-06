@@ -14,7 +14,7 @@ from aistack.footprint import estimate, view
 from aistack.footprint.declaration import load_footprint_yaml
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
-from aistack.web.authentication import SIGNED_IN_ONLY
+from aistack.web.access import screen_access
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
@@ -25,7 +25,7 @@ COUNTED = 20000
 # What the page says it does not count, one catalog key each.
 LIMITS = ("indicators", "unanswered", "host_making", "training", "water", "places", "conformity")
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("footprint")])
 
 
 def _language(request: Request) -> PageLanguage:

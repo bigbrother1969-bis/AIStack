@@ -11,18 +11,22 @@ from urllib.parse import quote
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from aistack.declaration import write_declaration
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
 from aistack.priority.screen import definition_from_form, priority_rows
-from aistack.priority.yaml import load_resource_priority_yaml, render_resource_priority_yaml
-from aistack.declaration import write_declaration
-from aistack.web.authentication import ADMIN_ACTION, SIGNED_IN_ONLY, current_session
+from aistack.priority.yaml import (
+    load_resource_priority_yaml,
+    render_resource_priority_yaml,
+)
+from aistack.web.access import screen_access
+from aistack.web.authentication import ADMIN_ACTION, current_session
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
 PREFIX = "/priority"
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("priority")])
 
 
 def _language(request: Request) -> PageLanguage:

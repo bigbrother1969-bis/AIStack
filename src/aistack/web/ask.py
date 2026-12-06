@@ -11,19 +11,20 @@ from __future__ import annotations
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from aistack.ai_runtime import reasons
 from aistack.ai_runtime.question import MAX_LENGTH, OPERATION, Question
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
-from aistack.ai_runtime import reasons
 from aistack.portal import chat, personal_data
-from aistack.web.authentication import SIGNED_IN_ONLY, USER_ACTION, current_session
+from aistack.web.access import screen_access
+from aistack.web.authentication import USER_ACTION, current_session
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
 PREFIX = "/ask"
 REASON_SHOWN = 200
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("ask")])
 
 
 def _language(request: Request) -> PageLanguage:

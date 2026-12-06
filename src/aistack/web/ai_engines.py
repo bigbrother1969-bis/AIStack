@@ -16,7 +16,7 @@ from aistack.ai_runtime.yaml import load_ai_runtime_yaml
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
 from aistack.troubleshooting import guide
-from aistack.web.authentication import SIGNED_IN_ONLY
+from aistack.web.access import screen_access
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
@@ -24,7 +24,7 @@ PREFIX = "/ai-engines"
 # The counts read this many of the newest calls (the journal keeps 90 days, at most 20,000 lines).
 COUNTED = 5000
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("ai-engines")])
 
 
 def _language(request: Request) -> PageLanguage:

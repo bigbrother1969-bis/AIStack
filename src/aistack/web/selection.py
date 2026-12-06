@@ -24,17 +24,32 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from aistack.application.yaml import load_application_definition_yaml
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
-from aistack.sync.declaration import SYNCTHING, SyncDeclaration, folder_for, load_sync_declaration, split_pair, target_for
-from aistack.sync.screen import definition, page_context, read_applied, record_selection, selection_file, waiting
+from aistack.sync.declaration import (
+    SYNCTHING,
+    SyncDeclaration,
+    folder_for,
+    load_sync_declaration,
+    split_pair,
+    target_for,
+)
+from aistack.sync.screen import (
+    definition,
+    page_context,
+    read_applied,
+    record_selection,
+    selection_file,
+    waiting,
+)
 from aistack.sync.syncthing import SyncthingConfig, SyncthingRefused
-from aistack.web.authentication import ADMIN_ACTION, SIGNED_IN_ONLY, current_session
+from aistack.web.access import screen_access
+from aistack.web.authentication import ADMIN_ACTION, current_session
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
 PREFIX = "/selection"
 LEGACY_PAIR = "music--phone"
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("selection")])
 
 
 def _language(request: Request) -> PageLanguage:

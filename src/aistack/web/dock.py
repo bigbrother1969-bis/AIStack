@@ -20,7 +20,8 @@ from aistack.dock.registry import published_digest
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
 from aistack.sandbox.run import docker_runner
-from aistack.web.authentication import ADMIN_ACTION, SIGNED_IN_ONLY, current_session
+from aistack.web.access import screen_access
+from aistack.web.authentication import ADMIN_ACTION, current_session
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
@@ -57,7 +58,7 @@ REFUSED_KEYS = (
     "dock.refused.not_proposed", "dock.refused.same_person", "dock.refused.closed",
 )
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("dock")])
 
 
 def _language(request: Request) -> PageLanguage:

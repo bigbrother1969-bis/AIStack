@@ -21,7 +21,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from aistack.ai_runtime.reasoning_history import record_ai_reasoning
+from aistack.contracts.pra_test_reading import FAILED, SUCCESS
 from aistack.contracts.runtime_finding import RuntimeFinding
+from aistack.declaration import write_declaration
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.findings import (
     finding_confidence,
@@ -29,14 +31,15 @@ from aistack.i18n.findings import (
     finding_remediation,
 )
 from aistack.i18n.web import PageLanguage, page_language
-from aistack.declaration import write_declaration
-from aistack.priority.yaml import render_resource_priority_yaml
-from aistack.troubleshooting.apply import BackgroundChange, class_as_background
-from aistack.troubleshooting.findings import CONSUMPTION_DOMAIN, resource_priority_definition
-from aistack.contracts.pra_test_reading import FAILED, SUCCESS
 from aistack.pra.scheduled import ScheduledTest
 from aistack.pra.scheduled import record as record_pra
+from aistack.priority.yaml import render_resource_priority_yaml
+from aistack.troubleshooting.apply import BackgroundChange, class_as_background
 from aistack.troubleshooting.facts import PRA_TESTS, Declarations, guidance
+from aistack.troubleshooting.findings import (
+    CONSUMPTION_DOMAIN,
+    resource_priority_definition,
+)
 from aistack.troubleshooting.guide import (
     AI_STEP,
     OPERATIONS,
@@ -44,7 +47,8 @@ from aistack.troubleshooting.guide import (
     describe_unreachable,
     run_diagnosis,
 )
-from aistack.web.authentication import ADMIN_ACTION, SIGNED_IN_ONLY, current_session
+from aistack.web.access import screen_access
+from aistack.web.authentication import ADMIN_ACTION, current_session
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
@@ -54,7 +58,7 @@ PREFIX = "/troubleshooting"
 # fresh reading stops seeing it: CPU readings fluctuate within seconds.
 LISTED_FOR_SECONDS = 15 * 60
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("troubleshooting")])
 
 
 def _language(request: Request) -> PageLanguage:

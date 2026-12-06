@@ -41,3 +41,9 @@ def as_user(client: TestClient) -> TestClient:
     """`client`, signed in without the administrators' group."""
 
     return signed_in(client, groups=(), name="Reader")
+
+
+def as_advanced(client: TestClient) -> TestClient:
+    """`client`, signed in as an advanced person: reads what the table opens to them, acts on nothing."""
+
+    return signed_in(client, groups=("aistack_advanced",), name="Advanced")

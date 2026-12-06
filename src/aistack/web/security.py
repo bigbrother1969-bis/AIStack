@@ -28,9 +28,14 @@ from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
 from aistack.security import screen, series, window
 from aistack.security.yaml import load_security_yaml
-from aistack.troubleshooting.guide import OPERATIONS, describe_unreachable, run_diagnosis
+from aistack.troubleshooting.guide import (
+    OPERATIONS,
+    describe_unreachable,
+    run_diagnosis,
+)
 from aistack.vigil.notify import read_state
-from aistack.web.authentication import ADMIN_ACTION, SIGNED_IN_ONLY, current_session
+from aistack.web.access import screen_access
+from aistack.web.authentication import ADMIN_ACTION, current_session
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
@@ -38,7 +43,7 @@ PREFIX = "/security"
 DEFINITION = configured(PACKAGE_ROOT / "security" / "definitions" / "security.yml")
 DURATIONS = ("30m", "1h", "2h", "4h")
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("security")])
 
 
 def _language(request: Request) -> PageLanguage:
@@ -84,7 +89,8 @@ def _age(t: Any, since: datetime | None, now: datetime) -> str:
 def run_window(generated_dir: Path, action: str, duration: str = "") -> dict[str, Any]:
     """Execute the `security.window` Task through the Runtime, as the command line does."""
 
-    from aistack.kernel.runtime import KernelRuntime, Request as RuntimeRequest
+    from aistack.kernel.runtime import KernelRuntime
+    from aistack.kernel.runtime import Request as RuntimeRequest
     from aistack.kernel.tracing import FileTraceRepository
     from aistack.tasks.security_window import SecurityWindowTask
 

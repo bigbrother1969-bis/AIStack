@@ -60,7 +60,7 @@ SCREENS: tuple[Entry, ...] = (
     _screen("footprint", DIAGNOSTIC, ADVANCED, (ADVANCED,), prefix="/footprint"),
     _screen("timemachine", DIAGNOSTIC, ADVANCED, (ADVANCED,), prefix="/timemachine"),
     _screen("arrivals", DIAGNOSTIC, ADVANCED, (ADVANCED,), prefix="/arrivals"),
-    _screen("self-monitoring", DIAGNOSTIC, ADVANCED, prefix="/self-monitoring"),
+    _screen("self-monitoring", DIAGNOSTIC, ADVANCED, (ADVANCED,), prefix="/self-monitoring"),
     # What sets the house up: read by an administrator unless the owner opens it.
     _screen("ai-engines", CONFIGURATION, ADVANCED, prefix="/ai-engines"),
     _screen("dock", CONFIGURATION, ADVANCED, prefix="/dock"),

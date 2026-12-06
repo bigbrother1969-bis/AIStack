@@ -166,7 +166,8 @@ def test_a_user_reads_but_every_action_is_refused(tmp_path: Path):
     app = build(tmp_path)
     web = as_user(client(app))
 
-    assert web.get("/priority/").status_code == 200
+    # Reading the screens of the local network is kept for advanced people and administrators (ADR-0038, B2).
+    assert web.get("/priority/").status_code == 403
     for path in routes(app, "POST"):
         if path in SIGN_IN_ACTIONS or path in USER_ACTIONS:
             continue

@@ -15,14 +15,14 @@ from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
 from aistack.restart_watch import journal
 from aistack.restart_watch.load import load_restart_watch_yaml
-from aistack.web.authentication import SIGNED_IN_ONLY
+from aistack.web.access import screen_access
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
 PREFIX = "/restart-watch"
 SHOWN = 100
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("restart-watch")])
 
 
 def _language(request: Request) -> PageLanguage:

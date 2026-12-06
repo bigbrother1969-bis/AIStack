@@ -17,6 +17,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from aistack.declaration import write_declaration
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
 from aistack.network_discovery.definition import NetworkDiscoveryDefinition
@@ -26,18 +27,18 @@ from aistack.network_discovery.usernames import (
     add_username,
     remove_username,
 )
-from aistack.declaration import write_declaration
 from aistack.network_discovery.yaml import (
     load_network_discovery_yaml,
     render_network_discovery_yaml,
 )
-from aistack.web.authentication import ADMIN_ACTION, SIGNED_IN_ONLY, current_session
+from aistack.web.access import screen_access
+from aistack.web.authentication import ADMIN_ACTION, current_session
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
 PREFIX = "/network-discovery"
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("network-discovery")])
 
 # Spelled out, not built from the enum value, so the catalog test finds every key.
 STATUS_KEYS: dict[UsernameChange, str] = {

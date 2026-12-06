@@ -24,14 +24,15 @@ from aistack.arrivals.propose import host_block, suggested_description, suggeste
 from aistack.hosts.records import load_hosts_declaration
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
-from aistack.web.authentication import ADMIN_ACTION, SIGNED_IN_ONLY, current_session
+from aistack.web.access import screen_access
+from aistack.web.authentication import ADMIN_ACTION, current_session
 from aistack.web.exposure import LAN_ONLY
 from aistack.web.templating import templates
 
 PREFIX = "/arrivals"
 NEW_CATEGORY = "__new__"
 
-router = APIRouter(dependencies=[LAN_ONLY, SIGNED_IN_ONLY])
+router = APIRouter(dependencies=[LAN_ONLY, screen_access("arrivals")])
 
 # Spelled out, not built from the enum value, so the catalog test finds every key.
 STATUS_KEYS: dict[Outcome, str] = {

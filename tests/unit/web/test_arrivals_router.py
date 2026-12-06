@@ -12,12 +12,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.unit.web_signed_in import as_user, signed_in
-
 from aistack.arrivals import state
 from aistack.i18n import Language, Languages
 from aistack.web.app import WebPaths, create_app
 from aistack.web.exposure import Listeners
+from tests.unit.web_signed_in import as_advanced, signed_in
 
 PUBLIC_PORT = 8183
 LAN_PORT = 8186
@@ -58,7 +57,7 @@ def client(tmp_path: Path, paths: WebPaths, port: int = LAN_PORT, reader: bool =
     app = create_app(generated, LISTENERS, LANGUAGES, paths)
     web = TestClient(app, base_url=f"http://testserver:{port}", follow_redirects=False)
 
-    return as_user(web) if reader else signed_in(web)
+    return as_advanced(web) if reader else signed_in(web)
 
 
 def noted(tmp_path: Path) -> Path:

@@ -35,6 +35,7 @@ from aistack.web.access import access_table
 from aistack.web.access_settings import CATEGORY_NAMES, SCREEN_NAMES
 from aistack.web.authentication import current_profile, current_session
 from aistack.web.exposure import PUBLIC, arrival_port, serve_on_lan_only
+from aistack.web.frame import frame_context
 from aistack.web.templating import templates
 
 PATH = "/home"
@@ -165,6 +166,7 @@ def home(request: Request) -> Response:
         "signed_out": current_session(request) is None,
         "sign_in": f"/login?next={quote(PATH, safe='')}",
         **language.context(),
+        **frame_context(request, language),
     }
 
     response = templates.TemplateResponse(request=request, name="home/index.html", context=context)

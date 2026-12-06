@@ -2,15 +2,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from aistack.__main__ import declared_version
+from aistack.console.identity import ConsoleIdentity
 from aistack.contracts.console_link import ConsoleLink
 from aistack.contracts.disk_gauge import DiskGauge
 from aistack.contracts.health_score import HealthScore
 from aistack.contracts.technical_debt_score import TechnicalDebtScore
-from aistack.generators.history import write_artifact_with_history
+from aistack.generators.history import write_artifact_with_history, write_view
 from aistack.health.cockpit import HealthCockpit
-from aistack.console.identity import ConsoleIdentity
-from aistack.__main__ import declared_version
-from aistack.renderers.console.html import render_html
+from aistack.renderers.console.html import render_banner, render_html
 
 
 class ConsoleHtmlArtifactGenerator:
@@ -54,5 +54,10 @@ class ConsoleHtmlArtifactGenerator:
             disks=disks,
         )
         write_artifact_with_history(content, output_path)
+
+        # The health banner on its own, for the advanced console, beside the console it came from.
+        if cockpit is not None and output_path.name.startswith("console"):
+            banner = render_banner(cockpit, score, score_note, technical_debt_score, technical_debt_note, lang)
+            write_view(banner, output_path.with_name(output_path.name.replace("console", "console-banner", 1)))
 
         return output_path

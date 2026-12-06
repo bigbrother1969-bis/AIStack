@@ -138,15 +138,26 @@
     .dcard .dname { font-size: 15px; font-weight: 700; color: #1F2937; }
     .dcard .ddesc { font-size: 13px; color: #6B7280; line-height: 1.35; }
     .setaside a { color: #374151; }
+{{ frame_style|safe }}
+    .simple-layout { max-width: 1500px; margin: 0 auto; padding: 24px 28px; }
+    .simple-layout .wrap { max-width: none; padding: 8px 0 40px; }
+    .statusband { width: 100%; }
+    .statusband > section { margin-bottom: 0; }
   </style>
 </head>
 <body>
+<div class="console-layout simple-layout">
+{{ aside|safe }}
+<div class="console-content">
 <div class="wrap">
 
   <div class="heading">
     <div class="title">Comment va ma maison numérique ?</div>
     <div class="subtitle">{{ headline }}</div>
   </div>
+
+  {% if banner_html %}<div class="statusband">{{ banner_html|safe }}</div>{% endif %}
+  <div class="statusband">{{ disks_html|safe }}</div>
 
   <div class="grid">
     {% for item in items %}
@@ -262,6 +273,8 @@
   </div>
   {% endif %}
 
+</div>
+</div>
 </div>
 </body>
 </html>

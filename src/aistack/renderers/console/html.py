@@ -2,14 +2,15 @@ from __future__ import annotations
 
 import re
 
+from aistack.console.identity import ConsoleIdentity
 from aistack.contracts.console_link import LAN, PUBLIC, ConsoleLink
+from aistack.contracts.disk_gauge import DiskGauge
 from aistack.contracts.health_score import (
     ACTION_REQUIRED,
     EXCELLENT,
     TO_WATCH,
     HealthScore,
 )
-from aistack.contracts.disk_gauge import DiskGauge
 from aistack.contracts.technical_debt_score import TechnicalDebtScore
 from aistack.health.cockpit import HealthCockpit, HealthDomain
 from aistack.health.labels import bucket_label, domain_label
@@ -20,13 +21,17 @@ from aistack.i18n import (
     translator_for,
     with_language,
 )
-from aistack.console.identity import ConsoleIdentity
 from aistack.renderers.assets import LOCKUP_DATA_URI, MARK_DATA_URI
 from aistack.renderers.console.disks import render_disk_gauges
-from aistack.renderers.console.pages import GHE_PATH, HELP_PATH, LEGAL_PATH, LICENSE_PATH
+from aistack.renderers.console.pages import (
+    GHE_PATH,
+    HELP_PATH,
+    LEGAL_PATH,
+    LICENSE_PATH,
+)
 from aistack.renderers.nav import PAGE_NAV_STYLE, render_page_nav
-from aistack.renderers.text import domain_slug, escape_text
 from aistack.renderers.plan.html import DEBT_ANCHOR, HEALTH_ANCHOR, plan_link
+from aistack.renderers.text import domain_slug, escape_text
 
 # Copied from `aistack.renderers.health.html` rather than imported: renderers
 # do not import each other.
@@ -95,11 +100,7 @@ def render_html(
 </head>
 <body id="top">
 <div class="console-layout">
-<aside class="console-aside">
-  <a href="#top" title="{escape_text(t("console.tooltip.lockup"))}"><img class="lockup" src="{LOCKUP_DATA_URI}" alt="{escape_text(t("console.lockup_alt"))}"></a>
-{_render_version(t, version)}{_render_aside_text(t, identity)}
-  {render_page_nav(t, declared, t.lang, back_to_console=False)}
-</aside>
+{render_aside(t, declared, identity, version)}
 <div class="console-content">
 {cartouche_html}
 {disks_html}
@@ -111,6 +112,44 @@ def render_html(
 </body>
 </html>
 """
+
+
+def render_aside(
+    t: Translator,
+    declared: Languages,
+    identity: ConsoleIdentity | None,
+    version: str,
+    top_href: str = "#top",
+) -> str:
+    """The left column every console carries: the lockup, the notices, the link to the method, the session, the languages.
+
+    The full console and the pages of the web application (simplified console, homepages) draw it from here, so it is
+    the same on all of them.
+    """
+
+    return f"""<aside class="console-aside">
+  <a href="{top_href}" title="{escape_text(t("console.tooltip.lockup"))}"><img class="lockup" src="{LOCKUP_DATA_URI}" alt="{escape_text(t("console.lockup_alt"))}"></a>
+{_render_version(t, version)}{_render_aside_text(t, identity)}
+  {render_page_nav(t, declared, t.lang, back_to_console=False)}
+</aside>"""
+
+
+def render_banner(
+    cockpit: HealthCockpit,
+    score: HealthScore | None,
+    score_note: str,
+    technical_debt_score: TechnicalDebtScore | None,
+    technical_debt_note: str,
+    lang: str | None = None,
+) -> str:
+    """The health banner of the console on its own (score, technical debt, one badge per domain), read only.
+
+    The advanced console shows it: it is written beside `console.html` each time the console is generated.
+    """
+
+    return _render_health_cartouche(
+        cockpit, score, score_note, technical_debt_score, technical_debt_note, translator_for(lang)
+    )
 
 
 def _render_version(t: Translator, version: str) -> str:

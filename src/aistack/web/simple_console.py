@@ -109,6 +109,7 @@ from aistack.web.authentication import (
     current_session,
 )
 from aistack.web.exposure import PUBLIC
+from aistack.web.frame import banner_html, disks_html, frame_context
 from aistack.web.home import card as home_card
 from aistack.web.home import lan_only_prefixes, on_lan
 from aistack.web.pending import security_attention
@@ -437,6 +438,18 @@ def _item(gauge: _Gauge, request: Request, t: Any, focus: Entry | None = None, d
     }
 
 
+def _frame_context(request: Request, language: Any) -> dict[str, Any]:
+    """The console's left column and styles, the disks on every console, the health banner on the advanced one (B5b)."""
+
+    advanced = current_profile(request) == ADVANCED_PROFILE
+
+    return {
+        **frame_context(request, language),
+        "disks_html": disks_html(request, language),
+        "banner_html": banner_html(request, language) if advanced else "",
+    }
+
+
 def _diagnostic_cards(request: Request, t: Any) -> list[dict[str, str]]:
     """The read-and-diagnose cards offered under the gauges to an advanced person (ADR-0038, B5); none for anyone else."""
 
@@ -470,7 +483,7 @@ def _index(request: Request) -> HTMLResponse:
         if any(gauge.has_issue for gauge in gauges)
         else "Tout est vert : rien à faire aujourd'hui."
     )
-    return templates.TemplateResponse(
+    response = templates.TemplateResponse(
         request=request,
         name="simple_console/index.html",
         context={
@@ -478,6 +491,7 @@ def _index(request: Request) -> HTMLResponse:
             "headline": headline,
             "diagnostic": _diagnostic_cards(request, language.t),
             "diagnostic_title": language.t("access.category.diagnostic"),
+            **_frame_context(request, language),
             "is_admin": current_profile(request) == ADMIN,
             "set_aside_count": len(active(decisions, now)),
             "pending_any": any(
@@ -487,6 +501,11 @@ def _index(request: Request) -> HTMLResponse:
             "opinion_labels": {"reason": "Pourquoi", "explain": "En clair", "recommend": "Ce que tu pourrais faire"},
         },
     )
+
+    if language.cookie is not None:
+        response.headers.append("set-cookie", language.cookie)
+
+    return response
 
 
 @router.post("/ask/{domain}", include_in_schema=False, dependencies=[USER_ACTION])

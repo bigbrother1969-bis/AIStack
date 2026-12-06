@@ -68,7 +68,7 @@ def test_an_anonymous_person_sees_nothing_of_the_machines(tmp_path: Path):
     for forbidden in ("/security", "/simple", "/troubleshooting", "/boot-check", "/health.html", "/architecture.html"):
         assert forbidden not in page
 
-    assert "gauge" not in page and "badge" not in page and "data-pending" not in page
+    assert 'class="gauge' not in page and 'class="badge' not in page and "data-pending" not in page
 
 
 def test_a_user_gets_the_light_homepage_with_the_screens_the_table_opens_to_them(tmp_path: Path):

@@ -9,6 +9,8 @@ intro:
   admin: Everything AIStack and the house hold, settings included. What each profile sees is set in "Access by profile".
 sign_in_text: Do you have an account? Sign in to see what is open to you.
 sign_in: Sign in
+name:
+  access_settings: Access by profile
 empty: Nothing is open to this profile for now.
 lan_note: 'Some screens only open from the home network: they do not appear here.'
 tooltip:

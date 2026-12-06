@@ -9,6 +9,8 @@ intro:
   admin: Tout ce que contient AIStack et la maison, réglages compris. Ce que chaque profil voit se règle dans « Accès par profil ».
 sign_in_text: Tu as un compte ? Connecte-toi pour voir ce qui t'est ouvert.
 sign_in: Se connecter
+name:
+  access_settings: Accès par profil
 empty: Rien n'est ouvert à ce profil pour le moment.
 lan_note: 'Certains écrans ne s''ouvrent que depuis le réseau de la maison : ils n''apparaissent pas ici.'
 tooltip:

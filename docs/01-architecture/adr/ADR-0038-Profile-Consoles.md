@@ -145,7 +145,7 @@ house. It replaces the catalogue of cards of § 4.
 | B2 — the guard that asks the table, the screens read by the local network kept for `advanced` and above | done — 2026-12-06 |
 | B3 — the settings page "Access by profile": ticking, governed write, record of changes | done — 2026-12-06 |
 | B4 — the three homepages, made from the table | done — 2026-12-06 |
-| B5 — the three consoles, made from the table | planned |
+| B5 — the three consoles: the light one for users, the simplified console enriched with the read-and-diagnose cards for `advanced`, the full one for administrators (kept) | done — 2026-12-06 |
 | B6 — the landing by profile, at the root and after signing in; the full console page | planned |
 | B7 — the manuals and the release notes of 2.7 | planned |
 

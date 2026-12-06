@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from aistack.access.catalogue import DIAGNOSTIC
 from aistack.access.model import ADMIN, ADVANCED, SCREEN, SERVICE, Entry, Row, Table
 
 LIGHT = "light"
@@ -66,6 +67,16 @@ def services_for(table: Table, profile: str | None) -> tuple[Row, ...]:
     """The services of the house ticked for a profile (an administrator sees them all)."""
 
     return table.visible_to(profile, SERVICE)
+
+
+def diagnostic_screens(
+    table: Table, profile: str | None, lan_only: frozenset[str], on_lan: bool
+) -> tuple[Row, ...]:
+    """The read-and-diagnose screens a profile reaches that can be opened from where it stands."""
+
+    shown, _ = screens_for(table, profile, lan_only, on_lan)
+
+    return tuple(row for row in shown if row.entry.category == DIAGNOSTIC)
 
 
 def by_category(rows: Iterable[Row]) -> tuple[tuple[str, tuple[Row, ...]], ...]:

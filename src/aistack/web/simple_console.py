@@ -72,6 +72,8 @@ from typing import Any
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from aistack.access import ADVANCED as ADVANCED_PROFILE
+from aistack.access.home import diagnostic_screens
 from aistack.ai_runtime.operations import split_intent
 from aistack.ai_runtime.reasoning_history import record_ai_reasoning
 from aistack.boot_checks.controls import ANOMALIES
@@ -99,7 +101,7 @@ from aistack.troubleshooting.guide import (
     run_diagnosis,
 )
 from aistack.vigil.notify import read_state
-from aistack.web.access import screen_access
+from aistack.web.access import access_table, screen_access
 from aistack.web.authentication import (
     ADMIN,
     USER_ACTION,
@@ -107,6 +109,8 @@ from aistack.web.authentication import (
     current_session,
 )
 from aistack.web.exposure import PUBLIC
+from aistack.web.home import card as home_card
+from aistack.web.home import lan_only_prefixes, on_lan
 from aistack.web.pending import security_attention
 from aistack.web.security import DEFINITION as SECURITY_DEFINITION
 from aistack.web.simple_decisions import (
@@ -433,6 +437,17 @@ def _item(gauge: _Gauge, request: Request, t: Any, focus: Entry | None = None, d
     }
 
 
+def _diagnostic_cards(request: Request, t: Any) -> list[dict[str, str]]:
+    """The read-and-diagnose cards offered under the gauges to an advanced person (ADR-0038, B5); none for anyone else."""
+
+    if current_profile(request) != ADVANCED_PROFILE:
+        return []
+
+    screens = diagnostic_screens(access_table(request), ADVANCED_PROFILE, lan_only_prefixes(request), on_lan(request))
+
+    return [home_card(row, t) for row in screens]
+
+
 def _index(request: Request) -> HTMLResponse:
     gauges = _gauges(request)
     language = page_language(
@@ -461,6 +476,8 @@ def _index(request: Request) -> HTMLResponse:
         context={
             "items": items,
             "headline": headline,
+            "diagnostic": _diagnostic_cards(request, language.t),
+            "diagnostic_title": language.t("access.category.diagnostic"),
             "is_admin": current_profile(request) == ADMIN,
             "set_aside_count": len(active(decisions, now)),
             "pending_any": any(

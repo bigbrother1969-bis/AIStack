@@ -70,6 +70,9 @@ DESCRIPTIONS = {
     "console": "home.desc.console",
 }
 
+# What the homepage calls a screen when the settings page's own wording would not fit here.
+NAMES = {"access-settings": "home.name.access_settings"}
+
 
 def _language(request: Request) -> PageLanguage:
     return page_language(
@@ -87,15 +90,15 @@ def lan_only_prefixes(request: Request) -> frozenset[str]:
     )
 
 
-def _on_lan(request: Request) -> bool:
+def on_lan(request: Request) -> bool:
     return arrival_port(request) == request.app.state.listeners.lan_port
 
 
-def _card(row: Row, t: Any) -> dict[str, str]:
+def card(row: Row, t: Any) -> dict[str, str]:
     entry = row.entry
 
     if entry.kind == SCREEN:
-        name_key = SCREEN_NAMES.get(entry.id)
+        name_key = NAMES.get(entry.id) or SCREEN_NAMES.get(entry.id)
         description_key = DESCRIPTIONS.get(entry.id)
         name = t(name_key) if name_key else entry.id
 
@@ -116,7 +119,7 @@ def _card(row: Row, t: Any) -> dict[str, str]:
 
 def _sections(request: Request, profile: str, t: Any) -> tuple[list[dict[str, Any]], int]:
     table = access_table(request)
-    screens, left_out = screens_for(table, profile, lan_only_prefixes(request), _on_lan(request))
+    screens, left_out = screens_for(table, profile, lan_only_prefixes(request), on_lan(request))
     sections: list[dict[str, Any]] = []
 
     for category, rows in by_category(screens):
@@ -124,7 +127,7 @@ def _sections(request: Request, profile: str, t: Any) -> tuple[list[dict[str, An
         sections.append(
             {
                 "title": f"{t('access.section.screens')} — {t(key) if key else category}",
-                "cards": [_card(row, t) for row in rows],
+                "cards": [card(row, t) for row in rows],
             }
         )
 
@@ -132,7 +135,7 @@ def _sections(request: Request, profile: str, t: Any) -> tuple[list[dict[str, An
         sections.append(
             {
                 "title": f"{t('access.section.services')} — {category or t('access.category.unclassified')}",
-                "cards": [_card(row, t) for row in rows],
+                "cards": [card(row, t) for row in rows],
             }
         )
 

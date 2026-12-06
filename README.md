@@ -573,11 +573,14 @@ AIStack transforms observations into sustainable knowledge assets.
   and the local network's. People sign in with the owner's identity
   provider (Pocket ID, OpenID Connect); a fallback administrator account
   exists on the local network only, for when the provider is down.
-  Signed out, only the console, help and legal pages are public;
+  Signed out, only the homepage, help and legal pages are public;
   Architecture and the Health Cockpit need a session, and the screens
-  that change something stay on the local network. Two profiles, from the
-  provider's groups: an **administrator** reads and acts, a **user** reads
-  only; every action carries a token bound to the session. Settings show
+  that change something stay on the local network. Four profiles, from the
+  provider's groups: an **administrator** reads and acts, an **advanced**
+  person reads and diagnoses, a **user** reads the light console, and
+  anyone not signed in sees a homepage of cards; the administrator decides
+  what each profile may open. Every action carries a token bound to the
+  session. Settings show
   each person their profile and session, and show an administrator every
   open session (and can close it) and a 30-day sign-in journal. Every
   control on every page says what it does when hovered.
@@ -993,7 +996,9 @@ In Pocket ID (or any OIDC provider):
 
 1. Create a **group** named exactly as `admin_group` says
    (`aistack_admins`) and add the administrators to it — the *name*, not
-   the display name, is what the token carries.
+   the display name, is what the token carries. Optionally, a second group
+   named `aistack_advanced` for the people who may read and diagnose
+   without being administrators.
 2. Create a **confidential client** with PKCE, and declare **four**
    addresses — providers compare them letter for letter:
    - callback URLs: `https://<public address>/auth/callback` and

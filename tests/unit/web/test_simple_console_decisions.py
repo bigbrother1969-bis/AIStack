@@ -271,7 +271,7 @@ hosts:
     web = signed_in(client(generated))
     page = web.get("/simple").text
     assert "volume(s) à surveiller" in page
-    shown = re.search(r'name="ref" value="(storage:[^"]+)"', page)
+    shown = re.search(r'name="ref" value="(cockpit:[^"]+)"', page)
     assert shown is not None
 
     assert decide(web, "storage", html.unescape(shown.group(1)), "snooze30") == 303

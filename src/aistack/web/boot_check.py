@@ -45,22 +45,43 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from aistack.ai_runtime import call_journal
 from aistack.ai_runtime.operations import RELEVANT
 from aistack.ai_runtime.reasoning_history import pertinence_counts, record_ai_reasoning
-from aistack.boot_checks.action_history import ActionEvent, read_action_history, record_action
+from aistack.boot_checks.action_history import (
+    ActionEvent,
+    read_action_history,
+    record_action,
+)
 from aistack.boot_checks.actions import request_restart_unit
+from aistack.boot_checks.controls import ANOMALIES
+from aistack.boot_checks.history import open_since, read_history
 from aistack.boot_checks.load import load_boot_checks_yaml
 from aistack.boot_checks.phrases import say
 from aistack.boot_checks.quality import read_quality, unexplained
-from aistack.boot_checks.controls import ANOMALIES
-from aistack.boot_checks.history import open_since, read_history
-from aistack.boot_checks.screen import LEVELS, companions, elapsed, merged, read_indicator, read_indicators
+from aistack.boot_checks.screen import (
+    LEVELS,
+    companions,
+    elapsed,
+    merged,
+    read_indicator,
+    read_indicators,
+)
 from aistack.boot_checks.state import Verdict, read_verdict
 from aistack.contracts.runtime_finding import MatchedLine, RuntimeFinding
 from aistack.contracts.runtime_observation import LogEntry
-from aistack.i18n import Translator
-from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
+from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER, Translator
 from aistack.i18n.web import PageLanguage, page_language
-from aistack.troubleshooting.guide import OPERATIONS, describe_unreachable, run_diagnosis
-from aistack.web.authentication import ADMIN, ADMIN_ACTION, SIGNED_IN_ONLY, current_profile, current_session
+from aistack.troubleshooting.guide import (
+    OPERATIONS,
+    describe_unreachable,
+    run_diagnosis,
+)
+from aistack.web.authentication import (
+    ADMIN,
+    ADMIN_ACTION,
+    SIGNED_IN_ONLY,
+    current_profile,
+    current_session,
+)
+from aistack.web.decided import decided_indicator
 from aistack.web.exposure import PUBLIC
 from aistack.web.templating import templates
 
@@ -91,7 +112,13 @@ def state(request: Request) -> JSONResponse:
         return JSONResponse({})
 
     t = _language(request).t
-    status, level, text, title = merged(t, read_indicators(request.app.state.generated_dir))
+    generated_dir = request.app.state.generated_dir
+    now = datetime.now(timezone.utc)
+    indicators = [
+        (host, decided_indicator(generated_dir, shown, now) if host is None else shown)
+        for host, shown in read_indicators(generated_dir)
+    ]
+    status, level, text, title = merged(t, indicators)
 
     return JSONResponse({"pills": [{"host": "", "level": level, "text": text, "title": title, "status": status}]})
 

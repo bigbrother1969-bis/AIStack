@@ -26,6 +26,7 @@ from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import page_language
 from aistack.security.screen import Attention, attention
 from aistack.web.authentication import current_session
+from aistack.web.decided import hidden_cockpit_keys, hidden_security_keys
 from aistack.web.exposure import PUBLIC
 
 PATH = "/pending"
@@ -50,7 +51,8 @@ def counts(generated_dir: Path) -> dict[str, int]:
 
     taken = snapshot.read(generated_dir)
     if taken is not None:
-        found["/troubleshooting/"] = len(taken.findings)
+        hidden = hidden_cockpit_keys(generated_dir, (finding.key for finding in taken.findings), datetime.now(timezone.utc))
+        found["/troubleshooting/"] = sum(1 for finding in taken.findings if finding.key not in hidden)
 
     try:
         from aistack.explications.human import PROPOSED as EXPLICATION_PROPOSED
@@ -74,7 +76,10 @@ def security_attention(generated_dir: Path) -> Attention:
 
     from aistack.security import series, window
 
-    return attention(series.read_report(generated_dir), window.current(generated_dir, datetime.now(timezone.utc)) is not None)
+    now = datetime.now(timezone.utc)
+    hidden = hidden_security_keys(generated_dir, now)
+
+    return attention(series.read_report(generated_dir), window.current(generated_dir, now) is not None, hidden)
 
 
 TEXTS = {

@@ -64,11 +64,13 @@ class Attention:
     level: str | None
 
 
-def attention(report: Mapping[str, Any] | None, in_window: bool) -> Attention:
+def attention(report: Mapping[str, Any] | None, in_window: bool, hidden: frozenset[str] = frozenset()) -> Attention:
+    """What the badge counts; `hidden` are the keys the owner put aside (ADR-0037), not counted."""
+
     counted = [
         item
         for item in findings_of(report)
-        if item.get("severity") in COUNTED and not is_held(item, in_window)
+        if item.get("severity") in COUNTED and not is_held(item, in_window) and item["key"] not in hidden
     ]
     if not counted:
         return Attention(0, None)

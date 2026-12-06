@@ -65,8 +65,14 @@ def boot_ref(host: str, control: str) -> str:
     return f"boot_checks:{host}:{control}"
 
 
-def storage_ref(finding: RuntimeFinding) -> str:
-    return f"storage:{finding.subject}:{finding.signature}"
+def storage_ref(domain: str, finding: RuntimeFinding) -> str:
+    """`cockpit:<key>`: the key the vigil's snapshot gives the same finding (`domain::subject::kind`)."""
+
+    from aistack.vigil.snapshot import finding_key
+
+    parts = finding.message.interpretation if finding.message is not None else ()
+
+    return "cockpit:" + finding_key(domain, finding.subject, parts[0].key if parts else finding.signature)
 
 
 def security_entries(generated_dir: Path, now: datetime) -> list[Entry]:
@@ -111,7 +117,7 @@ def storage_entries(host: str) -> list[Entry]:
     if not domain.instrumented:
         return []
 
-    return [Entry(STORAGE, storage_ref(found), found.interpretation, WARNING_RANK) for found in domain.findings]
+    return [Entry(STORAGE, storage_ref(domain.name, found), found.interpretation, WARNING_RANK) for found in domain.findings]
 
 
 def all_entries(generated_dir: Path, host: str, now: datetime) -> list[Entry]:

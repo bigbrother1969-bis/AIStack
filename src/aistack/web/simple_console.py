@@ -65,7 +65,7 @@ from __future__ import annotations
 import math
 import socket
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timezone, tzinfo
 from pathlib import Path
 from typing import Any
 
@@ -90,6 +90,7 @@ from aistack.security import screen as security_screen
 from aistack.security import series as security_series
 from aistack.security import window as security_window
 from aistack.security.findings import FIX, URGENT
+from aistack.security.yaml import load_security_yaml
 from aistack.tasks.boot_check import cockpit_readings
 from aistack.troubleshooting.guide import (
     OPERATIONS,
@@ -106,6 +107,7 @@ from aistack.web.authentication import (
 )
 from aistack.web.exposure import PUBLIC
 from aistack.web.pending import security_attention
+from aistack.web.security import DEFINITION as SECURITY_DEFINITION
 from aistack.web.simple_decisions import (
     CRITICAL_RANK,
     FIX_RANK,
@@ -315,7 +317,7 @@ def _storage_finding(hostname: str, hidden: set[str]) -> RuntimeFinding | None:
     """The worst storage finding (OPS-0005), read directly — `cockpit_readings` keeps only a count."""
 
     domain = storage_domain(hostname)
-    kept = [found for found in domain.findings if storage_ref(found) not in hidden]
+    kept = [found for found in domain.findings if storage_ref(domain.name, found) not in hidden]
     if not domain.instrumented or not kept:
         return None
     return kept[0]
@@ -539,8 +541,8 @@ def withdraw(request: Request, ref: str = Form("")) -> RedirectResponse:
     return RedirectResponse(PREFIX + "/set-aside/", status_code=303)
 
 
-def _when(moment: datetime) -> str:
-    return moment.astimezone().strftime("%d/%m/%Y à %H:%M")
+def _when(moment: datetime, zone: tzinfo) -> str:
+    return moment.astimezone(zone).strftime("%d/%m/%Y à %H:%M")
 
 
 def _set_aside(request: Request) -> HTMLResponse:
@@ -549,12 +551,13 @@ def _set_aside(request: Request) -> HTMLResponse:
     decisions = decision_store.read(generated_dir)
     titles = {entry.ref: entry.title for entry in all_entries(generated_dir, socket.gethostname(), now)}
     is_admin = current_profile(request) == ADMIN
+    zone = security_window.zone(load_security_yaml(SECURITY_DEFINITION).digest_timezone)
     rows = [
         {
             "ref": decision.ref,
             "title": titles.get(decision.ref, decision.ref),
             "kind": decision.kind,
-            "until": _when(decision.until),
+            "until": _when(decision.until, zone),
             "reason": decision.reason,
             "review_due": decision.kind == decision_rules.ACCEPT and now >= decision.until,
             "can_withdraw": decision.kind != decision_rules.ACCEPT or is_admin,

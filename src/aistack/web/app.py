@@ -73,6 +73,7 @@ from aistack.web import boot_check as boot_check_screen
 from aistack.web import declarations as declarations_screen
 from aistack.web import dock as dock_screen
 from aistack.web import footprint as footprint_screen
+from aistack.web import home as home_screen
 from aistack.web import linux_services as linux_services_screen
 from aistack.web import local_admin_settings as local_admin_screen
 from aistack.web import pending as pending_screen
@@ -321,6 +322,7 @@ def create_app(
     include(app, self_monitoring_screen.router, self_monitoring_screen.PREFIX)
     include(app, self_monitoring_screen.state_router)
     include(app, access_screen.router, access_screen.PREFIX)
+    include(app, home_screen.router)
 
     @app.middleware("http")
     async def _who_is_signed_in(request: Request, call_next: Any) -> Response:

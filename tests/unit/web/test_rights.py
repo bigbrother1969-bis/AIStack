@@ -39,6 +39,7 @@ LANGUAGES = Languages(reference="fr", available=(Language("fr", "Français"), La
 ANYONE = {
     "/",
     "/index.html",
+    "/home",
     "/console.html",
     "/settings",
     "/help",

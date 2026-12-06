@@ -1,0 +1,38 @@
+title: Home — AIStack
+heading:
+  light: Welcome to the digital home
+  advanced: Home — read and diagnose
+  admin: Home — administration
+intro:
+  light: Here is what you can open from here.
+  advanced: The house's reading and diagnostic screens, and the services the administrator opened to you.
+  admin: Everything AIStack and the house hold, settings included. What each profile sees is set in "Access by profile".
+sign_in_text: Do you have an account? Sign in to see what is open to you.
+sign_in: Sign in
+empty: Nothing is open to this profile for now.
+lan_note: 'Some screens only open from the home network: they do not appear here.'
+tooltip:
+  screen: 'Opens: {name}'
+  service: Opens the {name} service (its own address)
+desc:
+  simple: 'How the digital home is doing: four simple gauges, and the AI to help you.'
+  ask: Ask a question in your own words, without knowing anything about the machines.
+  help: Understand what AIStack does, with the manual.
+  architecture: 'The diagram of the infrastructure: machines, services and how they connect.'
+  health: The infrastructure's health score and the detail of its faults.
+  security: What is open, what tries to get in, what has changed.
+  troubleshooting: Handle a fault step by step, with the AI's opinion if you ask for it.
+  boot_check: The start-up checks and whether all has been well since.
+  restart_watch: What stayed stuck after a start and what was restarted.
+  linux_services: The services outside Docker found on each machine.
+  footprint: How many AI calls, and what they cost in energy.
+  timemachine: The whole history of the infrastructure, to explore.
+  arrivals: The containers and machines that appeared and that nothing declares.
+  self_monitoring: Whether AIStack itself is working as it should.
+  ai_engines: The AI engines asked and the policy that chooses among them.
+  dock: Update a service the governed way, with the way back ready.
+  selection: Choose what goes to the phone or a computer.
+  priority: Set which programs get the processor first.
+  network_discovery: The user names tried to find the devices on the network.
+  access_settings: Choose what each profile sees.
+  console: The full console, with the health of the infrastructure.

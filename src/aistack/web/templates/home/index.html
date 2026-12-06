@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t('home.title') }}</title>
+  <style>
+    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: #F3F4F1; color: #1F2937; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 32px 56px; }
+    .top { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; font-size: .88rem; margin-bottom: 1.2rem; }
+    .lang-switch { display: inline-flex; align-items: center; gap: .5rem; }
+    .lang-switch a, .lang-switch .lang-current { display: inline-flex; line-height: 0; }
+    .lang-switch .flag { width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px #dde4ed; opacity: .55; }
+    .lang-switch a:hover .flag { opacity: 1; }
+    .lang-switch .lang-current .flag { opacity: 1; box-shadow: 0 0 0 2px #16335c; }
+    header { text-align: center; margin-bottom: 1.6rem; }
+    header h1 { font-size: 28px; margin: 0 0 .4rem; }
+    header p { margin: 0; color: #6B7280; font-size: 16px; }
+    .signin { text-align: center; margin: 0 0 1.4rem; font-size: 15px; color: #374151; }
+    .signin a { color: #16335c; font-weight: 600; }
+    h2 { font-size: 15px; font-weight: 600; color: #16335c; margin: 1.6rem 0 .6rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+    .card { display: block; background: #FFFFFF; border-radius: 18px; padding: 18px 20px; text-decoration: none; color: inherit;
+            box-shadow: 0 2px 10px rgba(16, 24, 16, 0.06); border: 1px solid transparent; }
+    .card:hover { border-color: #16335c; }
+    .card h3 { margin: 0 0 .3rem; font-size: 17px; color: #1F2937; }
+    .card p { margin: 0; font-size: 13.5px; color: #6B7280; line-height: 1.4; }
+    .empty, .note { text-align: center; color: #6B7280; font-size: 14px; margin: 1.6rem 0 0; }
+  </style>
+</head>
+<body class="home-{{ variant }}">
+<div class="wrap">
+  <div class="top">
+    <!--aistack:session-->
+    <nav class="lang-switch" aria-label="{{ t('common.language.switch_label') }}">
+      {% for option in language_options %}{% if option.current %}<span class="lang-current" lang="{{ option.code }}" title="{{ option.name }}" aria-current="true">{% else %}<a href="?lang={{ option.code }}" hreflang="{{ option.code }}" lang="{{ option.code }}" title="{{ option.name }}">{% endif %}{% if option.flag %}<img class="flag" src="{{ option.flag }}" alt="{{ option.name }}" width="24" height="16">{% else %}{{ option.name }}{% endif %}{% if option.current %}</span>{% else %}</a>{% endif %}{% endfor %}
+    </nav>
+  </div>
+  <header>
+    <h1>{{ heading }}</h1>
+    <p>{{ intro }}</p>
+  </header>
+
+  {% if signed_out %}
+    <p class="signin">{{ t('home.sign_in_text') }} <a href="{{ sign_in }}">{{ t('home.sign_in') }}</a></p>
+  {% endif %}
+
+  {% for section in sections %}
+    <h2>{{ section.title }}</h2>
+    <div class="grid">
+      {% for card in section.cards %}
+        <a class="card" href="{{ card.href }}" title="{{ card.tooltip }}">
+          <h3>{{ card.name }}</h3>
+          {% if card.description %}<p>{{ card.description }}</p>{% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  {% endfor %}
+
+  {% if not sections %}<p class="empty">{{ t('home.empty') }}</p>{% endif %}
+  {% if left_out %}<p class="note">{{ t('home.lan_note') }}</p>{% endif %}
+</div>
+</body>
+</html>

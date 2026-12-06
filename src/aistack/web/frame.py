@@ -25,7 +25,9 @@ from aistack.vigil.disk_gauges import read_gauges
 BANNER_PAGE = "console-banner.html"
 
 
-def frame_context(request: Request, language: PageLanguage, top_href: str = "/home") -> dict[str, Any]:
+def frame_context(
+    request: Request, language: PageLanguage, top_href: str = "/home", guide_key: str = "console.aside.guide"
+) -> dict[str, Any]:
     """The left column and the styles a template needs; both are HTML to be written as they are."""
 
     from aistack.__main__ import declared_version
@@ -34,7 +36,7 @@ def frame_context(request: Request, language: PageLanguage, top_href: str = "/ho
     identity = load_console_identity(lang=language.lang, languages=declared)
 
     return {
-        "aside": render_aside(language.t, declared, identity, declared_version(), top_href),
+        "aside": render_aside(language.t, declared, identity, declared_version(), top_href, guide_key),
         "frame_style": FRAME_STYLE,
     }
 

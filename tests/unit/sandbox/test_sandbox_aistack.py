@@ -8,7 +8,11 @@ from pathlib import Path
 import pytest
 
 from aistack.cli import sandbox as cli
-from aistack.sandbox.declaration import SandboxDeclaration, SandboxRecipe, load_sandbox_declaration
+from aistack.sandbox.declaration import (
+    SandboxDeclaration,
+    SandboxRecipe,
+    load_sandbox_declaration,
+)
 from aistack.sandbox.run import LABEL, CommandResult
 
 GOOD = {
@@ -46,7 +50,7 @@ class FakeDocker:
             if self.web_dies:
                 return CommandResult(1)
             path = next(a for a in args if a.startswith("AISTACK_PATH=")).split("=", 1)[1]
-            return CommandResult(0, "200\n" if path == "/console.html" else "303\n")
+            return CommandResult(0, "200\n" if path == "/help" else "303\n")
         if args[0] == "ps":
             return CommandResult(0, "")
         if args[:2] == ["network", "ls"]:

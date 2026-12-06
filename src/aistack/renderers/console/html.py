@@ -120,6 +120,7 @@ def render_aside(
     identity: ConsoleIdentity | None,
     version: str,
     top_href: str = "#top",
+    guide_key: str = "console.aside.guide",
 ) -> str:
     """The left column every console carries: the lockup, the notices, the link to the method, the session, the languages.
 
@@ -129,7 +130,7 @@ def render_aside(
 
     return f"""<aside class="console-aside">
   <a href="{top_href}" title="{escape_text(t("console.tooltip.lockup"))}"><img class="lockup" src="{LOCKUP_DATA_URI}" alt="{escape_text(t("console.lockup_alt"))}"></a>
-{_render_version(t, version)}{_render_aside_text(t, identity)}
+{_render_version(t, version)}{_render_aside_text(t, identity, guide_key)}
   {render_page_nav(t, declared, t.lang, back_to_console=False)}
 </aside>"""
 
@@ -160,7 +161,7 @@ def _render_version(t: Translator, version: str) -> str:
     return f'  <p class="aside-version">{escape_text(t("console.version", version=version))}</p>\n'
 
 
-def _render_aside_text(t: Translator, identity: ConsoleIdentity | None) -> str:
+def _render_aside_text(t: Translator, identity: ConsoleIdentity | None, guide_key: str = "console.aside.guide") -> str:
     """The left column's text: what AIStack and this page are, links to help,
     legal notice and licence, and the copyright line when a publisher is declared.
     """
@@ -181,7 +182,7 @@ def _render_aside_text(t: Translator, identity: ConsoleIdentity | None) -> str:
 
     return (
         f'  <p class="aside-intro">{escape_text(t("console.aside.intro"))}</p>\n'
-        f'  <p class="aside-guide">{escape_text(t("console.aside.guide"))}</p>\n'
+        f'  <p class="aside-guide">{escape_text(t(guide_key))}</p>\n'
         f'  <nav class="aside-links">\n{links}\n  </nav>\n'
         f"{_render_ghe_block(t)}"
         f"{copyright_line}"

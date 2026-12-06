@@ -166,7 +166,7 @@ def home(request: Request) -> Response:
         "signed_out": current_session(request) is None,
         "sign_in": f"/login?next={quote(PATH, safe='')}",
         **language.context(),
-        **frame_context(request, language),
+        **frame_context(request, language, guide_key="frame.aside.guide"),
     }
 
     response = templates.TemplateResponse(request=request, name="home/index.html", context=context)

@@ -20,8 +20,8 @@ import os
 import time
 from collections.abc import Callable
 
-from aistack.sandbox.declaration import SandboxRecipe
 from aistack.sandbox.compare import compare, compare_files, live_mount_source
+from aistack.sandbox.declaration import SandboxRecipe
 from aistack.sandbox.run import SandboxRun, StepFailed
 from aistack.sandbox.wordpress import newest
 
@@ -164,7 +164,7 @@ def restore_aistack(
 
     with run.step("answer over HTTP"):
         deadline = run.clock() + recipe.web_timeout_seconds
-        while not (console := fetch("/console.html")):
+        while not (console := fetch("/help")):
             running = run.docker_try("inspect", "--format", "{{.State.Running}}", run.name("web")).stdout.strip()
             if running != "true":
                 logs = run.docker_try("logs", "--tail", "5", run.name("web"))

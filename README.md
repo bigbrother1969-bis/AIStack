@@ -30,10 +30,13 @@ AIStack does not aim to build the most powerful infrastructure.
 
 **Its ambition is to build the best understood and most sustainable one.**
 
-**New in 2.6 — AIStack can now act, for the first time, on something it finds broken: an admin
-clicks "Appliquer" on a failed systemd unit found by the start-up checks, and AIStack restarts it
-itself, revalidating before and after, with the outcome journaled alongside the check it came
-from: see [What is new in 2.6](#what-is-new-in-26) below.** Since 2.5: AIStack watching its own
+**New in 2.7 — every person now opens a page of their own, and the administrator decides what each
+profile may open: a homepage of cards for someone not signed in, the light console for a user, the
+same enriched with the health banner for the new advanced profile, the full console for an
+administrator, all built from one table of what AIStack and the home offer: see
+[What is new in 2.7](#what-is-new-in-27) below.** Since 2.6: AIStack acting, for the first time, on a
+failed systemd unit the start-up checks found, in [What was new in 2.6](#what-was-new-in-26).
+Since 2.5: AIStack watching its own
 console, judging its own AI answers, and the start-up checks open to everyone, in
 [What was new in 2.5](#what-was-new-in-25). Since 2.4: profiles, the Linux services found
 outside Docker, and the simplified console's AI button answering for real, in
@@ -45,10 +48,43 @@ principles back, and how, in
 
 ---
 
-## What is new in 2.6
+## What is new in 2.7
 
-AIStack 2.6 takes the first step of its directive axis: for one closed action, on one explicit
-click, it is now allowed to act on something it has found broken — not merely explain it.
+AIStack 2.7 gives each person a page of their own. Someone who is not signed in sees a homepage of
+cards and nothing about the machine; a user, the light console; an advanced person, the same enriched
+with the health banner and the diagnostic cards; an administrator, the full console — and the
+administrator decides, on one page, what each profile may open.
+
+- **The root leads everyone to their page.** `/`, and the page you land on after signing in, follow
+  the profile. Not signed in: the homepage `/home`, made of cards only — the AIStack screens and the
+  home's services opened to everyone. A user or an advanced person: the light console `/simple`. An
+  administrator: the full console `/console.html`, which no one else opens. A page asked for before
+  signing in is still honoured. `ADR-0038`.
+- **A new page, "Accès par profil" (`/access/`), for the administrator.** It lists every AIStack
+  screen and every service of the home, read from the declarations AIStack already has, with one box
+  per profile; the homepages and the consoles are built from it. An unticked AIStack screen
+  disappears from the cards and is refused by the server, within what the code allows; an unticked
+  home service only loses its card. The choice is kept in `access_owner.yml`, with its history, a
+  `.avant-` copy at each change and a journal.
+- **A fourth profile, "Avancé".** Members of the provider's `aistack_advanced` group, or an account
+  the administrator gave this profile to, read and diagnose: the light console enriched with the
+  health banner, read only, and the diagnostic cards. They act on nothing.
+- **The same left column, and the disks, on every console.** The logo, the notices, the link to the
+  GHE method, the session, the language and Settings are drawn once and shared by the full console,
+  the light console and the homepages; each console shows the occupation of the data disks.
+- **Scope, for now.** A home service is only a card: unticking it removes the card, it does not close
+  the service, which keeps its own access. `access_owner.yml` edited by hand is not validated against
+  the declarations; the page is the supported way.
+
+*Everything that changed, version by version, in plain language:*
+[`docs/04-handbook/RELEASE-NOTES.md`](docs/04-handbook/RELEASE-NOTES.md).
+
+---
+
+## What was new in 2.6
+
+AIStack 2.6 took the first step of its directive axis: for one closed action, on one explicit
+click, it became allowed to act on something it had found broken — not merely explain it.
 
 - **AIStack can restart a systemd unit it has itself found failed.** On `/boot-check/`, a failed
   unit now carries its own "Appliquer" button, next to the existing "Demander à l'IA" one, visible

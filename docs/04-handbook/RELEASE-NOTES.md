@@ -85,8 +85,6 @@ unchanged. Your `./config` and your data are kept.
 
 ### Known limits
 
-- The short text at the top of the left column still describes the full console ("l'état de santé mesuré à l'instant…")
-  on the homepages.
 - Unticking a home service removes its card but does not close the service: it keeps its own access.
 - `access_owner.yml` edited by hand is not validated against the declarations; the page is the supported way.
 - Sign-out still returns to `/console.html`, which sends a visitor on to the homepage.

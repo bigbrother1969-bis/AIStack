@@ -24,7 +24,7 @@
 
 set -euo pipefail
 
-VERSION="${AISTACK_VERSION:-2.6.0}"
+VERSION="${AISTACK_VERSION:-2.7.0}"
 REPOSITORY="${AISTACK_REPOSITORY:-https://raw.githubusercontent.com/bigbrother1969-bis/AIStack}"
 DIR="/srv/aistack"
 PREREQ_ROOT="/srv"

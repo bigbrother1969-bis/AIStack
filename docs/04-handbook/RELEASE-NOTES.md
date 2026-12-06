@@ -91,6 +91,9 @@ unchanged. Your `./config` and your data are kept.
 - `access_owner.yml` edited by hand is not validated against the declarations; the page is the supported way.
 - Sign-out still returns to `/console.html`, which sends a visitor on to the homepage.
 
+`pytest -q` — 5057 passed; `mypy` — 734 files; 76 knowledge artifacts,
+`blocking: 0   warnings: 0   clean: True`.
+
 ---
 
 ## 2.6.0 — 2026-12-03

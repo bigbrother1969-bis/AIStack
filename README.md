@@ -277,8 +277,9 @@ explain and act on it:
 
 AIStack transforms observations into sustainable knowledge assets.
 
-### Concrete capabilities, as of 2.6.0
+### Concrete capabilities, as of 2.7.0
 
+- **One page per profile, decided from one table — new as of 2.7.0** — the root leads each person to a page of their own: a homepage of cards for someone not signed in (nothing about the machine), the light console for a user, the same enriched with the health banner and the diagnostic cards for the new *advanced* profile, the full console for an administrator. The administrator decides on `/access/` what each profile may open: an unticked AIStack screen disappears and is refused by the server, an unticked home service only loses its card; the choice is kept in `access_owner.yml` with its history. The four pages share the same left column, and every console shows the disks. [`ADR-0038`](docs/01-architecture/adr/ADR-0038-Profile-Consoles.md).
 - **Restarting a failed systemd unit the start-up checks found — new as of 2.6.0** — an admin
   clicks "Appliquer" next to a failed unit on `/boot-check/`; a separate, privilege-minimal
   root component (`aistack-boot-actions`) re-checks `systemctl --failed` itself before and
@@ -815,9 +816,9 @@ got past its absence.
   and criteria 2.5 and 2.6 of the official validation suite (`STD-0300`) fail the
   day the bundle is no longer `clean: True`.
 
-**As of 2.6.0**: `pytest -q` — **4706 passed**; `ruff check src tests` — all
-checks passed; `mypy` — no issues found in **711 source files**;
-`python -m aistack.cli.knowledge_integrity` — **74 knowledge artifacts**,
+**As of 2.7.0**: `pytest -q` — **5057 passed**; `ruff check src tests` — all
+checks passed; `mypy` — no issues found in **734 source files**;
+`python -m aistack.cli.knowledge_integrity` — **76 knowledge artifacts**,
 `blocking: 0   warnings: 0   clean: True`.
 
 The metrics quoted above and in `docs/04-handbook/RELEASE-NOTES.md` — test

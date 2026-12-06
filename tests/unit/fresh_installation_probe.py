@@ -69,6 +69,10 @@ app.state.authentication = build_authentication(generated, "http://localhost:818
 # The disks and mounts Settings shows are discovered on the machine the
 # test runs on (GIGABYTE's /media/TechData), not shipped.
 app.state.storage = lambda generated_dir: []
+# The console's gauges are read at each request, on the machine the test runs on (GIGABYTE's /media/TechData), not shipped.
+import aistack.web.frame as _web_frame  # noqa: E402
+
+_web_frame.read_gauges = lambda generated, now: ()
 web = signed_in(client(app, LAN_PORT))
 for prefix, router, _guard in app.state.routers:
     for route in router.routes:

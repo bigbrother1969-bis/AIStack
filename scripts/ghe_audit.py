@@ -66,7 +66,9 @@ GENERIC = (
 # `ADR-0036` adds the three `boot_actions`/`boot_checks.actions`/
 # `boot_checks.action_history` entries on the same basis: the request,
 # result and action-history files are the service's own state, never a
-# person's knowledge. A file is added here only by a decision recorded in
+# person's knowledge. `ADR-0037` adds `decisions/store.py` the same way: what the
+# owner sets aside on a finding is the screen's own state. A file is added here only
+# by a decision recorded in
 # one of these ADRs; the audit lists them apart so that what is left to do
 # reads on its own.
 STATE = "the state a service keeps for itself"
@@ -84,6 +86,7 @@ EXEMPT_WRITES = {
     "src/aistack/cli/docker_packages_monitor.py": STATE,
     "src/aistack/cli/sync_apply.py": LOCK,
     "src/aistack/data_budget/budget.py": MAINTENANCE,
+    "src/aistack/decisions/store.py": STATE,
     "src/aistack/context_bundle/export/bundle_exporter.py": PROJECTION,
     "src/aistack/context_bundle/export/markdown_bundle_exporter.py": PROJECTION,
     "src/aistack/context_bundle/export/zip_bundle_exporter.py": PROJECTION,

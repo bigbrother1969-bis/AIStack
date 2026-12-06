@@ -10,8 +10,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Request, Response
 
 from aistack.console.routing import PAGES, READING_PATHS, SETTINGS_PATH, respond
-from aistack.web.authentication import SIGNED_IN_ONLY
+from aistack.web.authentication import ADMIN, SIGNED_IN_ONLY, current_profile
 from aistack.web.exposure import PUBLIC
+from aistack.web.landing import landing_path
 
 router = APIRouter(dependencies=[PUBLIC])
 
@@ -56,7 +57,30 @@ def answer(request: Request, path: str | None = None) -> Response:
     return response
 
 
+ROOT_PATHS = ("/", "/index.html")
+FULL_CONSOLE_PATH = "/console.html"
+
+
+def _redirect(request: Request, location: str) -> Response:
+    """A redirect that keeps the query, so `?lang=` still chooses the language."""
+
+    if request.url.query:
+        location += f"?{request.url.query}"
+
+    return Response(status_code=302, headers={"location": location})
+
+
 def _console_route(request: Request) -> Response:
+    """The root and the full console follow the profile (ADR-0038, B6): everyone has a page of their own.
+
+    The root leads each profile to its page; the full console is the administrators', the others go to theirs.
+    """
+
+    profile = current_profile(request)
+
+    if request.url.path in ROOT_PATHS or (request.url.path == FULL_CONSOLE_PATH and profile != ADMIN):
+        return _redirect(request, landing_path(profile))
+
     return answer(request)
 
 

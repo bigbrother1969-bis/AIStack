@@ -6,7 +6,13 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from aistack.instance.first_start import AUTHENTICATION, FALLBACK_SECRET, INSTANCE, SIGN_IN_SECRETS, Pending
+from aistack.instance.first_start import (
+    AUTHENTICATION,
+    FALLBACK_SECRET,
+    INSTANCE,
+    SIGN_IN_SECRETS,
+    Pending,
+)
 from tests.unit.web.test_rights import LAN_PORT, PUBLIC_PORT, build
 
 EVERYTHING = [
@@ -27,16 +33,16 @@ def client(tmp_path: Path, items: list[Pending], port: int = PUBLIC_PORT) -> Tes
 def test_every_page_leads_to_what_is_left_while_something_required_is_missing(tmp_path: Path):
     web = client(tmp_path, EVERYTHING)
 
-    console = web.get("/console.html?lang=fr").text
+    console = web.get("/legal?lang=fr").text
     assert 'href="/setup?lang=fr"' in console
     assert "À configurer" in console
-    assert 'href="/setup?lang=en"' in web.get("/console.html?lang=en").text
+    assert 'href="/setup?lang=en"' in web.get("/legal?lang=en").text
 
 
 def test_nothing_is_shown_once_everything_required_is_declared(tmp_path: Path):
     web = client(tmp_path, [Pending(FALLBACK_SECRET, False)])
 
-    assert "/setup" not in web.get("/console.html").text
+    assert "/setup" not in web.get("/legal").text
 
 
 def test_the_page_is_public_and_says_what_where_and_the_values_in_use(tmp_path: Path):

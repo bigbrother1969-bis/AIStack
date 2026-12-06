@@ -23,7 +23,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from aistack.architecture.graph import ArchitectureGraph, CategoryGraph, ServiceNode, ServiceStatus
+from aistack.architecture.graph import (
+    ArchitectureGraph,
+    CategoryGraph,
+    ServiceNode,
+    ServiceStatus,
+)
 from aistack.architecture.views import build_all_views
 from aistack.console.identity import load_console_identity
 from aistack.console.yaml import load_console_links_yaml
@@ -34,17 +39,21 @@ from aistack.contracts.health_score import TO_WATCH, HealthScore
 from aistack.health.cockpit import HealthCockpit, HealthDomain
 from aistack.i18n import Language, Languages
 from aistack.network_discovery.definition import NetworkDiscoveryDefinition
-from tests.unit.declaration_files import save_network_discovery
 from aistack.priority.discovery import DiscoveredContainer
 from aistack.renderers.architecture.html import render_html as render_architecture
 from aistack.renderers.console.html import render_html as render_console
-from aistack.renderers.console.pages import render_help_html, render_legal_html, render_license_html
+from aistack.renderers.console.pages import (
+    render_help_html,
+    render_legal_html,
+    render_license_html,
+)
 from aistack.renderers.console.settings import render_settings_html
 from aistack.renderers.health.html import render_html as render_health
 from aistack.runtime.evaluate_backup import evaluate_backup
 from aistack.troubleshooting.findings import CONSUMPTION_DOMAIN, qualify
 from aistack.web.app import PACKAGE_ROOT, WebPaths, create_app
 from aistack.web.exposure import Listeners
+from tests.unit.declaration_files import save_network_discovery
 from tests.unit.timemachine_sample import build_sample_graph, sample_tree
 from tests.unit.web_signed_in import signed_in
 
@@ -293,7 +302,7 @@ def test_the_sign_in_pages_have_no_untitled_control(tmp_path: Path):
     lan = TestClient(app, base_url="http://testserver:8186", follow_redirects=False)
 
     assert untitled(lan.get("/login/local").text) == []
-    assert untitled(lan.get("/console.html").text) == []
+    assert untitled(lan.get("/help").text) == []
 
     lan.cookies.set(SESSION_COOKIE, sessions.open(subject="x", name="x", method=LOCAL))
     signed_in = lan.get("/console.html").text

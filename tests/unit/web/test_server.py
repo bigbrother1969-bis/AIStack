@@ -19,9 +19,9 @@ import pytest
 import uvicorn
 from fastapi import APIRouter
 
+from aistack.i18n import Language, Languages
 from aistack.web.app import create_app
 from aistack.web.exposure import LAN_ONLY, Listeners, include
-from aistack.i18n import Language, Languages
 from aistack.web.server import INSTANCE_CONFIG, bind, listeners_from
 
 PUBLIC_PORT = 8183
@@ -82,8 +82,8 @@ def test_two_real_sockets_one_server(generated: Path):
             assert time.monotonic() < deadline, "uvicorn did not start"
             time.sleep(0.05)
 
-        assert fetch(listeners.public_port, "/console.html") == 200
-        assert fetch(listeners.lan_port, "/console.html") == 200
+        assert fetch(listeners.public_port, "/help") == 200
+        assert fetch(listeners.lan_port, "/help") == 200
         assert fetch(listeners.lan_port, "/lan-screen") == 200
         assert fetch(listeners.public_port, "/lan-screen") == 404
     finally:

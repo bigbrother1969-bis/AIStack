@@ -15,11 +15,10 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.unit.web_signed_in import signed_in
-
 from aistack.i18n import LANGUAGE_COOKIE, Language, Languages
-from aistack.web.exposure import Listeners
 from aistack.web.app import create_app
+from aistack.web.exposure import Listeners
+from tests.unit.web_signed_in import signed_in
 
 PUBLIC_PORT = 8183
 LAN_PORT = 8186
@@ -41,7 +40,7 @@ def client(generated: Path, port: int) -> TestClient:
 
 @pytest.mark.parametrize("port", [PUBLIC_PORT, LAN_PORT])
 def test_a_page_is_served_on_both_listeners(generated: Path, port: int):
-    reply = client(generated, port).get("/console.html")
+    reply = signed_in(client(generated, port)).get("/console.html")
 
     assert reply.status_code == 200
     assert reply.content == b"<p>console fr</p>"
@@ -70,14 +69,15 @@ def test_the_pages_describing_the_infrastructure_need_a_session(generated: Path,
 
     assert reply.status_code == 303
     assert reply.headers["location"] == f"/login?next={quote(page + '?lang=en', safe='')}"
-    assert client(generated, PUBLIC_PORT).get("/console.html").status_code == 200
+    # The full console is the administrators': signed out, the visitor is sent to the homepage (ADR-0038, B6).
+    assert client(generated, PUBLIC_PORT).get("/console.html").headers["location"] == "/home"
 
 
-def test_the_root_redirects_to_the_console(generated: Path):
+def test_the_root_sends_a_visitor_to_the_homepage(generated: Path):
     reply = client(generated, PUBLIC_PORT).get("/?lang=en")
 
     assert reply.status_code == 302
-    assert reply.headers["location"] == "/console.html?lang=en"
+    assert reply.headers["location"] == "/home?lang=en"
 
 
 def test_settings_is_served(generated: Path):
@@ -88,7 +88,7 @@ def test_settings_is_served(generated: Path):
 
 
 def test_head_sends_the_headers_without_a_body(generated: Path):
-    reply = client(generated, PUBLIC_PORT).head("/console.html")
+    reply = signed_in(client(generated, PUBLIC_PORT)).head("/console.html")
 
     assert reply.status_code == 200
     assert reply.content == b""
@@ -96,7 +96,7 @@ def test_head_sends_the_headers_without_a_body(generated: Path):
 
 
 def test_the_headers_respond_sets_are_kept(generated: Path):
-    reply = client(generated, PUBLIC_PORT).get("/console.html")
+    reply = signed_in(client(generated, PUBLIC_PORT)).get("/console.html")
 
     assert reply.headers["cache-control"] == "no-cache"
     assert reply.headers["vary"] == "Cookie"

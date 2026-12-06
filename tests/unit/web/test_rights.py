@@ -321,8 +321,10 @@ def test_a_database_of_the_first_schema_is_rebuilt(tmp_path: Path):
 
 
 @pytest.mark.parametrize("port", [PUBLIC_PORT, LAN_PORT])
-def test_the_console_stays_public(tmp_path: Path, port: int):
-    assert client(build(tmp_path), port).get("/console.html").status_code == 200
+def test_the_full_console_is_the_administrators_only(tmp_path: Path, port: int):
+    reply = client(build(tmp_path), port).get("/console.html")
+
+    assert reply.status_code == 302 and reply.headers["location"] == "/home"
 
 
 @pytest.mark.parametrize("port", [PUBLIC_PORT, LAN_PORT])

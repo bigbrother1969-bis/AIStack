@@ -205,9 +205,10 @@ def current_profile(request: Request) -> str | None:
 
 def _landing(authentication: Authentication, identifier: str, requested_next: str) -> str:
     """Where a freshly opened OIDC session lands (ADR-0034 § routage,
-    GP3, CN6): the generic default (`DEFAULT_NEXT`) becomes the simple
-    console, whatever the profile — `admin` included, the console
-    complète staying one click away behind its own "Mode avancé" link.
+    GP3, CN6, ADR-0038 B6): the generic default (`DEFAULT_NEXT`) becomes
+    the root, which leads each profile to its own page — the simple
+    console for a user or an advanced person, the full console for
+    an administrator.
     A specific page the person was trying to reach before signing in
     (`requested_next != DEFAULT_NEXT`, e.g. coming back from
     `SignInRequired`) is always honored as is, regardless of profile —
@@ -217,7 +218,8 @@ def _landing(authentication: Authentication, identifier: str, requested_next: st
     if requested_next != DEFAULT_NEXT:
         return requested_next
 
-    return SIMPLE_CONSOLE_PATH
+    # The root leads each profile to its own page (ADR-0038, B6): the session just opened is read there.
+    return "/"
 
 
 def assign_account(authentication: Authentication, identifier: str, profile: str, by: str) -> None:

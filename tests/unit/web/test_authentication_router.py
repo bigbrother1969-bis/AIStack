@@ -70,7 +70,7 @@ def sign_in(web: TestClient, provider: FakeProvider, next_path: str = "") -> str
 def test_an_anonymous_visitor_sees_every_page_and_a_sign_in_link(tmp_path: Path):
     web = client(build(tmp_path, FakeProvider()))
 
-    page = web.get("/console.html?lang=en")
+    page = web.get("/help?lang=en")
 
     assert page.status_code == 200
     assert SESSION_MARKER not in page.text
@@ -100,7 +100,7 @@ def test_the_redirect_after_sign_in_stays_on_this_site(tmp_path: Path):
     web = client(build(tmp_path, provider))
 
     for target in ("//evil.example/x", "https://evil.example", "/\\evil"):
-        assert sign_in(web, provider, target) == "/simple"
+        assert sign_in(web, provider, target) == "/"
 
 
 def test_an_admin_profile_now_also_lands_on_the_simple_console_by_default(tmp_path: Path):
@@ -111,7 +111,7 @@ def test_an_admin_profile_now_also_lands_on_the_simple_console_by_default(tmp_pa
     provider = FakeProvider()  # claims_for: groups=["aistack_admins"]
     web = client(build(tmp_path, provider))
 
-    assert sign_in(web, provider) == "/simple"
+    assert sign_in(web, provider) == "/"
 
 
 def test_a_user_profile_lands_on_the_simple_console_by_default(tmp_path: Path):
@@ -122,7 +122,7 @@ def test_a_user_profile_lands_on_the_simple_console_by_default(tmp_path: Path):
     provider = FakeProvider(token_claims={"groups": []})
     web = client(build(tmp_path, provider))
 
-    assert sign_in(web, provider) == "/simple"
+    assert sign_in(web, provider) == "/"
 
 
 def test_a_specific_requested_page_wins_over_the_profile_default(tmp_path: Path):
@@ -151,7 +151,7 @@ def test_a_revoked_profile_still_lands_on_the_simple_console(tmp_path: Path):
     app.state.authentication.profiles.revoke("fabrice@example.org", by="an-admin")
     web = client(app)
 
-    assert sign_in(web, provider) == "/simple"
+    assert sign_in(web, provider) == "/"
 
 
 def test_a_callback_for_an_unknown_or_replayed_attempt_is_refused(tmp_path: Path):
@@ -193,7 +193,7 @@ def test_signing_out_needs_the_session_token_and_ends_both_sessions(tmp_path: Pa
     app = build(tmp_path, provider)
     web = client(app)
     sign_in(web, provider)
-    token = re.search(r'name="csrf" value="([^"]+)"', web.get("/console.html").text)
+    token = re.search(r'name="csrf" value="([^"]+)"', web.get("/help").text)
 
     assert web.post("/logout", data={"csrf": "forged"}).status_code == 403
     assert app.state.authentication.sessions.count() == 1
@@ -203,7 +203,7 @@ def test_signing_out_needs_the_session_token_and_ends_both_sessions(tmp_path: Pa
     assert out.status_code == 303
     assert out.headers["location"].startswith(f"{ISSUER}/api/oidc/end-session?")
     assert app.state.authentication.sessions.count() == 0
-    assert 'href="/login"' in web.get("/console.html").text
+    assert 'href="/login"' in web.get("/help").text
 
 
 def test_without_a_client_sign_in_says_it_is_not_configured(tmp_path: Path):
@@ -212,7 +212,7 @@ def test_without_a_client_sign_in_says_it_is_not_configured(tmp_path: Path):
     reply = web.get("/login?lang=en")
 
     assert reply.status_code == 503 and "not configured" in reply.text
-    assert web.get("/console.html").status_code == 200
+    assert web.get("/help").status_code == 200
 
 
 def test_an_unreachable_provider_is_said_so_and_logged(tmp_path: Path, caplog):
@@ -248,7 +248,7 @@ def test_the_fallback_administrator_signs_in_on_the_lan(tmp_path: Path):
     app = build(tmp_path, FakeProvider())
     web = client(app, LAN_PORT)
 
-    assert 'href="/login/local"' in web.get("/console.html").text
+    assert 'href="/login/local"' in web.get("/help").text
     done = web.post("/login/local", data={"password": PASSWORD, "csrf": local_csrf(web)})
 
     assert done.status_code == 303
@@ -285,4 +285,4 @@ def test_without_a_hash_the_fallback_is_not_configured(tmp_path: Path):
 def test_a_head_request_is_not_rewritten(tmp_path: Path, port: int):
     web = client(build(tmp_path, FakeProvider()), port)
 
-    assert web.head("/console.html").status_code == 200
+    assert web.head("/help").status_code == 200

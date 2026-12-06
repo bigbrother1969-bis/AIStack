@@ -43,9 +43,10 @@ plus.
 
 | Profil | Qui | Peut |
 |---|---|---|
-| **Administrateur** | membre du groupe `aistack_admins` du fournisseur, ou le compte de secours | tout lire et agir |
-| **Utilisateur** | tout autre compte du fournisseur | tout lire, ne rien modifier |
-| *Non connecté* | — | la console, l'aide, les mentions légales, la licence, la langue |
+| **Administrateur** | membre du groupe `aistack_admins` du fournisseur, ou le compte de secours | tout lire et agir, ouvrir la console complète, décider ce que chaque profil peut ouvrir |
+| **Avancé** | membre du groupe `aistack_advanced` du fournisseur, ou un compte à qui l'administrateur a attribué ce profil | lire et diagnostiquer : la console allégée enrichie, avec le bandeau d'état de santé et les écrans de diagnostic |
+| **Utilisateur** | tout autre compte du fournisseur | la console allégée : les jauges, les disques, ce qui est à traiter, et les écrans qui lui sont ouverts |
+| *Non connecté* | — | l'accueil (des cartes seulement), l'aide, les mentions légales, la licence, la langue |
 
 Une action refusée affiche une page qui dit pourquoi. Le profil est relu à
 chaque connexion : retirer quelqu'un du groupe chez le fournisseur prend effet
@@ -63,7 +64,8 @@ Chaque bouton, lien et champ dit ce qu'il fait quand on le survole.
 
 ## La console
 
-C'est la page d'accueil. Elle réunit :
+C'est la console complète, celle de l'administrateur : à la racine et après la connexion, chaque profil
+arrive sur sa propre page (voir *Les pages de chaque profil*). Elle réunit :
 
 - **le cadre de santé** : le score sur 100 du dernier passage du Cockpit
   Santé, la note de dette technique (plus elle est basse, plus il reste de
@@ -77,6 +79,36 @@ C'est la page d'accueil. Elle réunit :
 
 La console est régénérée à chaque démarrage du service web et par
 `python -m aistack.cli.console_render`.
+
+## Les pages de chaque profil
+
+À la racine (`/`) et après la connexion, chacun arrive sur sa page ; une page demandée avant la connexion reste
+respectée. Les quatre pages ont la même colonne de gauche : le logo, les mentions, le lien vers la méthode GHE, la
+session, la langue et les Paramètres.
+
+| Profil | Sa page | Ce qu'elle montre |
+|---|---|---|
+| *Non connecté* | l'accueil `/home` | des cartes seulement : les écrans d'AIStack et les services de la maison que l'administrateur a ouverts à tous. Ni jauge, ni constat, ni état de la machine |
+| **Utilisateur** | la console allégée `/simple` | les quatre jauges, l'occupation des disques, les constats à traiter, les cartes de ce qui lui est ouvert |
+| **Avancé** | la console allégée enrichie `/simple` | la même, plus le bandeau d'état de santé du homelab en lecture seule et les cartes de diagnostic |
+| **Administrateur** | la console complète `/console.html` | tout ; seul l'administrateur l'ouvre, les autres sont renvoyés vers leur page |
+
+Le bandeau d'état de santé de l'avancé est celui de la console complète, écrit à côté d'elle à chaque génération de la
+console : il apparaît après la première génération qui suit la mise à jour.
+
+## Accès par profil
+
+La page `/access/` (Paramètres, administrateur) est le tableau de tout ce qu'AIStack propose et de tous les services de
+la maison. Pour chaque ligne, une case par profil — *Non connecté*, *Utilisateur*, *Avancé* — dit qui peut l'ouvrir ; les
+accueils et les consoles se fabriquent à partir de ce tableau.
+
+- **Décocher un écran d'AIStack** : sa carte disparaît et le serveur le refuse, dans la limite de ce que le code permet
+  (un écran réservé à l'administrateur ne peut pas être ouvert à un autre profil).
+- **Décocher un service de la maison** : seule la carte disparaît. Le service reste protégé par son propre accès.
+- **Un nouveau conteneur** entre dans le tableau en « non classé », réservé à l'administrateur tant que tu ne l'as pas
+  coché.
+- Le choix est gardé dans `access_owner.yml`, avec son historique, une copie `.avant-` à chaque changement et le journal
+  des modifications.
 
 ## Paramètres
 

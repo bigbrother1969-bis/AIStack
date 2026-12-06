@@ -7,11 +7,11 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 1.28
+  version: 1.29
   status: Draft
   owner: Foundation
   created: 2026-09-04
-  updated: 2026-12-03
+  updated: 2026-12-06
 
 relations:
   references:
@@ -37,6 +37,59 @@ bottom. An entry is written when the version is bumped, per `OPS-0002` §
 *Recording what's new* — `GOV-0002/OS-055`. This document does not replace
 `docker-compose.yml`, which is where the digest that proves a build lives;
 it says what the build was *for*.
+
+---
+
+## 2.7.0 — 2026-12-06
+
+**Each profile now opens a page of its own: the person who is not signed in gets a homepage of cards, a user or an
+advanced person the light console, an administrator the full console — and the administrator decides, on one page, what
+each profile may open. `latest` names this version.**
+
+### What you may notice
+
+- **The root leads everyone to their page.** Not signed in: a homepage (`/home`) made of cards only — the AIStack
+  screens and the home's services you opened to everyone — and nothing about the machine. A user: the light console. An
+  advanced person: the light console enriched with the health banner and the diagnostic cards. An administrator: the
+  full console. Signing in lands on the same page; a page asked for before signing in is still honoured.
+- **A new page, "Accès par profil" (`/access/`), for the administrator.** It lists every AIStack screen and every
+  service of the home (read from the declarations AIStack already has), with one box per profile. Ticking and unticking
+  builds the homepages and the consoles: an unticked AIStack screen disappears from the cards and is refused by the
+  server; an unticked home service only loses its card.
+- **A fourth profile, "Avancé"**, between user and administrator: the provider's `aistack_advanced` group, or a profile
+  you assign to an account. It reads and diagnoses; it acts on nothing.
+- **The full console is the administrator's.** Anyone else who asks for `/console.html` is sent to their own page.
+- **The same left column everywhere** — logo, notices, link to the GHE method, session, language and Settings — on the
+  full console, the light console and the homepages.
+- **The disks' occupation on every console**, read at each display, and **the homelab's health banner, read only, on
+  the advanced console** (written beside the console each time it is generated).
+
+### To do when upgrading
+
+- Set `AISTACK_VERSION=2.7.0` in `.env`, then `docker compose pull && docker compose up -d` (every service, not only
+  `web`).
+- Open `/access/` and decide what each profile may open: what you tick for *Non connecté* is shown on the public
+  homepage.
+- To use the new profile, create the `aistack_advanced` group at the provider and add the accounts to it, or assign the
+  profile to an account.
+- The advanced console's health banner appears once the console has been generated again (the scheduled run, or
+  `python -m aistack.cli.console_render`).
+- Nothing to declare: `access_owner.yml` is created in `./config` the first time you save the page, and no existing
+  file changes shape.
+
+### Not changed
+
+Everything from 2.6.0 — the restart of a failed unit from `/boot-check/`, the start-up checks, the self-monitoring, the
+AI-answer quality loop — works exactly as before. The sign-in provider, its return addresses and the sign-out are
+unchanged. Your `./config` and your data are kept.
+
+### Known limits
+
+- The short text at the top of the left column still describes the full console ("l'état de santé mesuré à l'instant…")
+  on the homepages.
+- Unticking a home service removes its card but does not close the service: it keeps its own access.
+- `access_owner.yml` edited by hand is not validated against the declarations; the page is the supported way.
+- Sign-out still returns to `/console.html`, which sends a visitor on to the homepage.
 
 ---
 

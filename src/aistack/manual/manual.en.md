@@ -40,9 +40,10 @@ A session ends after **8 hours without activity** or **7 days** at most.
 
 | Profile | Who | May |
 |---|---|---|
-| **Administrator** | a member of the provider's `aistack_admins` group, or the fallback account | read everything and act |
-| **User** | any other provider account | read everything, change nothing |
-| *Signed out* | — | the console, help, legal notice, licence, language |
+| **Administrator** | a member of the provider's `aistack_admins` group, or the fallback account | read everything and act, open the full console, decide what each profile may open |
+| **Advanced** | a member of the provider's `aistack_advanced` group, or an account the administrator gave this profile | read and diagnose: the enriched light console, with the health banner and the diagnostic screens |
+| **User** | any other provider account | the light console: the gauges, the disks, what needs attention, and the screens opened to them |
+| *Signed out* | — | the homepage (cards only), help, legal notice, licence, language |
 
 A refused action shows a page saying why. The profile is read at each
 sign-in: removing someone from the group at the provider takes effect at
@@ -60,7 +61,8 @@ Every button, link and field says what it does when hovered.
 
 ## The console
 
-The home page. It gathers:
+The full console, the administrator's: at the root and after signing in, each profile lands on a page of
+its own (see *Each profile's page*). It gathers:
 
 - **the health frame**: the score out of 100 from the Health Cockpit's last
   run, the technical-debt mark (the lower it is, the more domains carry debt)
@@ -74,6 +76,35 @@ The home page. It gathers:
 
 The console is regenerated every time the web service starts, and by
 `python -m aistack.cli.console_render`.
+
+## Each profile's page
+
+At the root (`/`) and after signing in, everyone lands on their own page; a page asked for before signing in is still
+honoured. The four pages share the same left column: the logo, the notices, the link to the GHE method, the session,
+the language and Settings.
+
+| Profile | Its page | What it shows |
+|---|---|---|
+| *Signed out* | the homepage `/home` | cards only: the AIStack screens and the home's services the administrator opened to everyone. No gauge, no finding, no machine state |
+| **User** | the light console `/simple` | the four gauges, the occupation of the disks, what needs attention, the cards of what is open to them |
+| **Advanced** | the enriched light console `/simple` | the same, plus the homelab's health banner, read only, and the diagnostic cards |
+| **Administrator** | the full console `/console.html` | everything; only the administrator opens it, the others are sent to their own page |
+
+The advanced person's health banner is the full console's, written beside it each time the console is generated: it
+appears after the first generation that follows the upgrade.
+
+## Access by profile
+
+The `/access/` page (Settings, administrator) is the table of everything AIStack offers and of every service of the
+home. On each row, one box per profile — *Signed out*, *User*, *Advanced* — says who may open it; the homepages and the
+consoles are made from this table.
+
+- **Unticking an AIStack screen**: its card disappears and the server refuses it, within what the code allows (a screen
+  reserved to the administrator cannot be opened to another profile).
+- **Unticking a home service**: only the card disappears. The service stays protected by its own access.
+- **A new container** enters the table as "unclassified", reserved to the administrator until you tick it.
+- The choice is kept in `access_owner.yml`, with its history, a `.avant-` copy at each change and the journal of the
+  changes.
 
 ## Settings
 

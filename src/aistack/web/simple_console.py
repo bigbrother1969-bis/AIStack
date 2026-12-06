@@ -52,6 +52,12 @@ par AskUserQuestion) :
   profil `user` : cet écran reste `SIGNED_IN_ONLY`, jamais
   `ADMIN_ACTION` — l'axe directif veut justement qu'un utilisateur
   lambda s'en sorte seul (`CADRAGE-2026-11-26-axe-directif-remplacer-l-admin.md`).
+
+M1 (ADR-0037) y ajoute les décisions sur les constats : sous le pire constat
+visible de chaque jauge, mettre de côté (1, 7 ou 30 jours), « c'est fait », et
+« c'est voulu » pour un administrateur (avec une raison). Ce qui est mis de côté
+sort de la jauge ; ça revient si le constat s'aggrave. Sans décision, rien ne
+change. La page « mis de côté » liste les décisions en cours et les reprend.
 """
 
 from __future__ import annotations
@@ -63,28 +69,60 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from aistack.ai_runtime.reasoning_history import record_ai_reasoning
 from aistack.boot_checks.controls import ANOMALIES
 from aistack.boot_checks.definition import CRITICAL
-from aistack.boot_checks.screen import LEVELS as BOOT_CHECK_LEVELS, read_indicator
+from aistack.boot_checks.screen import LEVELS as BOOT_CHECK_LEVELS
+from aistack.boot_checks.screen import read_indicator
 from aistack.boot_checks.state import read_verdict
 from aistack.contracts.runtime_finding import MatchedLine, RuntimeFinding
 from aistack.contracts.runtime_observation import LogEntry
+from aistack.decisions import decision as decision_rules
+from aistack.decisions import store as decision_store
 from aistack.dock.proposals import FAILED, PROPOSED, RUNNING, VALIDATED, all_proposals
 from aistack.health.domains import storage_domain
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import page_language
-from aistack.security import screen as security_screen, series as security_series, window as security_window
+from aistack.security import screen as security_screen
+from aistack.security import series as security_series
+from aistack.security import window as security_window
 from aistack.security.findings import FIX, URGENT
 from aistack.tasks.boot_check import cockpit_readings
-from aistack.troubleshooting.guide import OPERATIONS, describe_unreachable, run_diagnosis
+from aistack.troubleshooting.guide import (
+    OPERATIONS,
+    describe_unreachable,
+    run_diagnosis,
+)
 from aistack.vigil.notify import read_state
-from aistack.web.authentication import ADMIN, SIGNED_IN_ONLY, USER_ACTION, current_profile, current_session
+from aistack.web.authentication import (
+    ADMIN,
+    SIGNED_IN_ONLY,
+    USER_ACTION,
+    current_profile,
+    current_session,
+)
 from aistack.web.exposure import PUBLIC
 from aistack.web.pending import security_attention
+from aistack.web.simple_decisions import (
+    CRITICAL_RANK,
+    FIX_RANK,
+    URGENT_RANK,
+    Entry,
+    active,
+    all_entries,
+    boot_entries,
+    boot_ref,
+    entry_states,
+    security_entries,
+    security_ref,
+    set_aside_refs,
+    shown_entries,
+    storage_entries,
+    storage_ref,
+)
 from aistack.web.templating import templates
 
 PREFIX = "/simple"
@@ -121,7 +159,23 @@ class _Gauge:
     not_measured: bool = False
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def _security_gauge(generated_dir: Path) -> _Gauge:
+    decisions = decision_store.read(generated_dir)
+    if decisions:
+        now = _now()
+        entries = [entry for entry in security_entries(generated_dir, now) if not entry.held]
+        kept = shown_entries(entries, SECURITY, decisions, now)
+        if len(kept) < len(entries):  # something is set aside: count what is left
+            if not kept:
+                return _Gauge(SECURITY, "Sécurité", 100, "Protégée")
+            worst = max(entry.rank for entry in kept)
+            value = 15 if worst >= URGENT_RANK else 45 if worst >= FIX_RANK else 70
+            return _Gauge(SECURITY, "Sécurité", value, f"{len(kept)} constat(s) à traiter", has_issue=True)
+
     found = security_attention(generated_dir)
     if found.level is None:
         return _Gauge(SECURITY, "Sécurité", 100, "Protégée")
@@ -138,6 +192,16 @@ def _backup_gauge(generated_dir: Path) -> _Gauge:
     level = BOOT_CHECK_LEVELS.get(shown.status, "not-instrumented")
     if level == "not-instrumented":
         return _Gauge(BACKUPS, "Sauvegardes", 0, "Non mesuré", not_measured=True)
+    decisions = decision_store.read(generated_dir)
+    if decisions:
+        entries = boot_entries(generated_dir, socket.gethostname())
+        kept = shown_entries(entries, BACKUPS, decisions, _now())
+        if len(kept) < len(entries):  # something is set aside: count what is left
+            if not kept:
+                return _Gauge(BACKUPS, "Sauvegardes", 100, "À jour")
+            if any(entry.rank >= CRITICAL_RANK for entry in kept):
+                return _Gauge(BACKUPS, "Sauvegardes", 20, f"{len(kept)} anomalie(s) à corriger", has_issue=True)
+            return _Gauge(BACKUPS, "Sauvegardes", 55, f"{len(kept)} anomalie(s) à surveiller", has_issue=True)
     if level == "clean":
         return _Gauge(BACKUPS, "Sauvegardes", 100, "À jour")
     if level == "alert":
@@ -145,10 +209,18 @@ def _backup_gauge(generated_dir: Path) -> _Gauge:
     return _Gauge(BACKUPS, "Sauvegardes", 55, f"{shown.anomalies} anomalie(s) à surveiller", has_issue=True)  # watch
 
 
-def _storage_gauge(hostname: str) -> _Gauge:
+def _storage_gauge(hostname: str, generated_dir: Path) -> _Gauge:
     storage = cockpit_readings(hostname)[0]  # (stockage, sauvegardes) : seul le premier concerne ce lot
     if not storage.instrumented:
         return _Gauge(STORAGE, "Espace disque", 0, "Non mesuré", not_measured=True)
+    decisions = decision_store.read(generated_dir)
+    if decisions:
+        entries = storage_entries(hostname)
+        kept = shown_entries(entries, STORAGE, decisions, _now())
+        if len(kept) < len(entries):  # something is set aside: count what is left
+            if not kept:
+                return _Gauge(STORAGE, "Espace disque", 100, "Suffisant")
+            return _Gauge(STORAGE, "Espace disque", 50, f"{len(kept)} volume(s) à surveiller", has_issue=True)
     if storage.findings == 0:
         return _Gauge(STORAGE, "Espace disque", 100, "Suffisant")
     return _Gauge(STORAGE, "Espace disque", 50, f"{storage.findings} volume(s) à surveiller", has_issue=True)
@@ -173,7 +245,7 @@ def _gauges(request: Request) -> tuple[_Gauge, ...]:
     return (
         _security_gauge(generated_dir),
         _backup_gauge(generated_dir),
-        _storage_gauge(hostname),
+        _storage_gauge(hostname, generated_dir),
         _updates_gauge(generated_dir),
     )
 
@@ -184,14 +256,14 @@ def _ring(value: int) -> str:
     return f"{filled:.2f} {remaining:.2f}"
 
 
-def _security_finding(request: Request) -> RuntimeFinding | None:
+def _security_finding(request: Request, hidden: set[str]) -> RuntimeFinding | None:
     """The worst security finding to watch or worse, worst first (same ranking as `/security`)."""
 
     generated_dir: Path = request.app.state.generated_dir
     report = security_series.read_report(generated_dir)
     in_window = security_window.current(generated_dir, datetime.now(timezone.utc)) is not None
     watch_since = dict(read_state(generated_dir).watch_since)
-    found = security_screen.rows(report, in_window, watch_since)
+    found = [row for row in security_screen.rows(report, in_window, watch_since) if security_ref(row.key) not in hidden]
 
     if not found:
         return None
@@ -204,7 +276,7 @@ def _security_finding(request: Request) -> RuntimeFinding | None:
     return security_screen.runtime_finding(found[0], language.t)
 
 
-def _backup_finding(request: Request) -> RuntimeFinding | None:
+def _backup_finding(request: Request, hidden: set[str]) -> RuntimeFinding | None:
     """The worst start-up-check anomaly — the same one `read_indicator` counts for the "Sauvegardes" gauge.
 
     Not scoped to one named control: the gauge itself (`_backup_gauge`, via
@@ -219,7 +291,10 @@ def _backup_finding(request: Request) -> RuntimeFinding | None:
     if verdict is None:
         return None
 
-    anomalous = [item for item in verdict.results if item.status in ANOMALIES]
+    host = socket.gethostname()
+    anomalous = [
+        item for item in verdict.results if item.status in ANOMALIES and boot_ref(host, item.control) not in hidden
+    ]
     if not anomalous:
         return None
 
@@ -236,22 +311,35 @@ def _backup_finding(request: Request) -> RuntimeFinding | None:
     )
 
 
-def _storage_finding(hostname: str) -> RuntimeFinding | None:
+def _storage_finding(hostname: str, hidden: set[str]) -> RuntimeFinding | None:
     """The worst storage finding (OPS-0005), read directly — `cockpit_readings` keeps only a count."""
 
     domain = storage_domain(hostname)
-    if not domain.instrumented or not domain.findings:
+    kept = [found for found in domain.findings if storage_ref(found) not in hidden]
+    if not domain.instrumented or not kept:
         return None
-    return domain.findings[0]
+    return kept[0]
+
+
+def _hidden(request: Request) -> set[str]:
+    """The findings a person set aside: the AI is never asked about them."""
+
+    generated_dir: Path = request.app.state.generated_dir
+    decisions = decision_store.read(generated_dir)
+    if not decisions:
+        return set()
+    now = _now()
+    return set_aside_refs(all_entries(generated_dir, socket.gethostname(), now), decisions, now)
 
 
 def _finding_for(domain: str, request: Request) -> RuntimeFinding | None:
+    hidden = _hidden(request)
     if domain == SECURITY:
-        return _security_finding(request)
+        return _security_finding(request, hidden)
     if domain == BACKUPS:
-        return _backup_finding(request)
+        return _backup_finding(request, hidden)
     if domain == STORAGE:
-        return _storage_finding(socket.gethostname())
+        return _storage_finding(socket.gethostname(), hidden)
     return None
 
 
@@ -264,7 +352,7 @@ def _session_key(person: str, domain: str) -> str:
     return f"{person}:{domain}"
 
 
-def _item(gauge: _Gauge, request: Request, t: Any) -> dict[str, Any]:
+def _item(gauge: _Gauge, request: Request, t: Any, focus: Entry | None = None, due: bool = False) -> dict[str, Any]:
     perfect = gauge.value == 100 and not gauge.not_measured
     ring_color = _GREY if gauge.not_measured else (_AMBER if gauge.has_issue else _GREEN)
     person = current_session(request)
@@ -282,8 +370,14 @@ def _item(gauge: _Gauge, request: Request, t: Any) -> dict[str, Any]:
             unreachable = t(message_key, **parameters)
         opinions.append({"operation": operation, "answer": answer, "unreachable": unreachable})
 
+    finding: dict[str, Any] | None = None
+    if focus is not None and gauge.has_issue:
+        is_admin = current_profile(request) == ADMIN
+        finding = {"ref": focus.ref, "title": focus.title[:200], "can_accept": is_admin and focus.acceptable, "due": due}
+
     return {
         "domain": gauge.domain,
+        "finding": finding,
         "label": gauge.label,
         "dasharray": _ring(gauge.value),
         "ring_color": ring_color,
@@ -307,7 +401,16 @@ def _index(request: Request) -> HTMLResponse:
         request.cookies.get(LANGUAGE_COOKIE),
         request.app.state.languages,
     )
-    items = [_item(gauge, request, language.t) for gauge in gauges]
+    generated_dir: Path = request.app.state.generated_dir
+    now = _now()
+    decisions = decision_store.read(generated_dir)
+    entries = all_entries(generated_dir, socket.gethostname(), now)
+    states = entry_states(entries, decisions, now)
+    items: list[dict[str, Any]] = []
+    for gauge in gauges:
+        focus = next(iter(shown_entries(entries, gauge.domain, decisions, now)), None)
+        due = focus is not None and states[focus.ref] == decision_rules.DUE
+        items.append(_item(gauge, request, language.t, focus, due))
     headline = (
         "Un point mérite votre attention — l'IA peut s'en charger."
         if any(gauge.has_issue for gauge in gauges)
@@ -320,6 +423,7 @@ def _index(request: Request) -> HTMLResponse:
             "items": items,
             "headline": headline,
             "is_admin": current_profile(request) == ADMIN,
+            "set_aside_count": len(active(decisions, now)),
             "pending_any": any(item["pending"] for item in items),
             "opinion_labels": {"reason": "Pourquoi", "explain": "En clair", "recommend": "Ce que tu pourrais faire"},
         },
@@ -366,7 +470,103 @@ def ask(request: Request, domain: str) -> RedirectResponse:
     return target
 
 
+_SNOOZE = {"snooze1": 1, "snooze7": 7, "snooze30": 30}
+
+
+@router.post("/decide/{domain}", include_in_schema=False, dependencies=[USER_ACTION])
+def decide(
+    request: Request,
+    domain: str,
+    ref: str = Form(""),
+    action: str = Form(""),
+    reason: str = Form(""),
+) -> RedirectResponse:
+    """Set the finding of a gauge aside, or say it is done, or wanted (ADR-0037).
+
+    What the browser sends is never trusted: the finding must be one the gauge of this
+    domain has now, and its rank and whether it may be accepted are worked out here.
+    Accepting is for an administrator; a finding too grave to be wanted only sets aside.
+    """
+
+    target = RedirectResponse(PREFIX + "/", status_code=303)
+
+    if domain not in AI_DOMAINS:
+        return target
+
+    if action == "accept" and current_profile(request) != ADMIN:
+        raise HTTPException(status_code=403)
+
+    generated_dir: Path = request.app.state.generated_dir
+    now = _now()
+    entry = next(
+        (found for found in all_entries(generated_dir, socket.gethostname(), now) if found.domain == domain and found.ref == ref),
+        None,
+    )
+    if entry is None:
+        return target
+
+    person = current_session(request)
+    by = person.subject if person is not None else ""
+
+    try:
+        if action in _SNOOZE:
+            made = decision_rules.snooze(entry.ref, entry.rank, _SNOOZE[action], by, now)
+        elif action == "done":
+            made = decision_rules.done(entry.ref, entry.rank, by, now)
+        elif action == "accept":
+            made = decision_rules.accept(entry.ref, entry.rank, reason[:200], by, now, entry.acceptable)
+        else:
+            return target
+    except ValueError:  # no reason, or too grave to be accepted: nothing is recorded
+        return target
+
+    decision_store.record(generated_dir, made)
+    return target
+
+
+@router.post("/withdraw", include_in_schema=False, dependencies=[USER_ACTION])
+def withdraw(request: Request, ref: str = Form("")) -> RedirectResponse:
+    """Take a decision back: the finding is shown again. A decision of "wanted" is taken back by an administrator."""
+
+    generated_dir: Path = request.app.state.generated_dir
+    found = decision_store.read(generated_dir).get(ref)
+
+    if found is not None and found.kind == decision_rules.ACCEPT and current_profile(request) != ADMIN:
+        raise HTTPException(status_code=403)
+
+    person = current_session(request)
+    decision_store.withdraw(generated_dir, ref, person.subject if person is not None else "", _now())
+    return RedirectResponse(PREFIX + "/set-aside/", status_code=303)
+
+
+def _when(moment: datetime) -> str:
+    return moment.astimezone().strftime("%d/%m/%Y à %H:%M")
+
+
+def _set_aside(request: Request) -> HTMLResponse:
+    generated_dir: Path = request.app.state.generated_dir
+    now = _now()
+    decisions = decision_store.read(generated_dir)
+    titles = {entry.ref: entry.title for entry in all_entries(generated_dir, socket.gethostname(), now)}
+    is_admin = current_profile(request) == ADMIN
+    rows = [
+        {
+            "ref": decision.ref,
+            "title": titles.get(decision.ref, decision.ref),
+            "kind": decision.kind,
+            "until": _when(decision.until),
+            "reason": decision.reason,
+            "review_due": decision.kind == decision_rules.ACCEPT and now >= decision.until,
+            "can_withdraw": decision.kind != decision_rules.ACCEPT or is_admin,
+        }
+        for decision in active(decisions, now)
+    ]
+    return templates.TemplateResponse(request=request, name="simple_console/set_aside.html", context={"rows": rows})
+
+
 # Both forms declared explicitly: `app.router.redirect_slashes` is off
 # (`aistack.web.app.create_app`), so a screen must answer both itself.
 router.add_api_route("", _index, methods=["GET", "HEAD"], include_in_schema=False)
 router.add_api_route("/", _index, methods=["GET", "HEAD"], include_in_schema=False)
+router.add_api_route("/set-aside", _set_aside, methods=["GET", "HEAD"], include_in_schema=False)
+router.add_api_route("/set-aside/", _set_aside, methods=["GET", "HEAD"], include_in_schema=False)

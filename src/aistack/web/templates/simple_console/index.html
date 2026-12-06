@@ -96,6 +96,40 @@
       font-weight: 600;
       text-decoration: none;
     }
+    .finding {
+      width: 100%;
+      border-top: 1px solid #E5E7EB;
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .finding .ftitle { color: #374151; text-align: center; }
+    .finding .fdue { color: #B45309; text-align: center; }
+    .finding .fbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+    .finding .fcap { color: #9CA3AF; font-size: 12px; }
+    .finding .fbtn {
+      border: 1px solid #D1D5DB;
+      background: #FFFFFF;
+      color: #374151;
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .finding input[type=text] {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #D1D5DB;
+      border-radius: 10px;
+      padding: 6px 8px;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+    .setaside { font-size: 14px; }
+    .setaside a { color: #374151; }
   </style>
 </head>
 <body>
@@ -119,6 +153,29 @@
       </svg>
       <div class="label">{{ item.label }}</div>
       <div class="status" style="color:{{ item.status_color }}">{{ item.status_text }}</div>
+      {% if item.finding %}
+      <div class="finding">
+        <div class="ftitle">{{ item.finding.title }}</div>
+        {% if item.finding.due %}<div class="fdue">Voulu depuis longtemps : à confirmer ou à reprendre.</div>{% endif %}
+        <form method="post" action="/simple/decide/{{ item.domain }}"><!--aistack:csrf-->
+          <input type="hidden" name="ref" value="{{ item.finding.ref }}">
+          <div class="fbar">
+            <span class="fcap">Mettre de côté :</span>
+            <button class="fbtn" type="submit" name="action" value="snooze1">1 jour</button>
+            <button class="fbtn" type="submit" name="action" value="snooze7">7 jours</button>
+            <button class="fbtn" type="submit" name="action" value="snooze30">30 jours</button>
+            <button class="fbtn" type="submit" name="action" value="done">C'est fait</button>
+          </div>
+        </form>
+        {% if item.finding.can_accept %}
+        <form method="post" action="/simple/decide/{{ item.domain }}"><!--aistack:csrf-->
+          <input type="hidden" name="ref" value="{{ item.finding.ref }}">
+          <input type="text" name="reason" maxlength="200" required placeholder="Pourquoi c'est voulu ?">
+          <button class="fbtn" type="submit" name="action" value="accept">C'est voulu</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
       {% if item.show_button and item.is_update %}
       <a class="ai-link" href="/dock/">Voir les mises à jour à valider</a>
       {% elif item.show_button and not item.asked %}
@@ -154,6 +211,10 @@
   <div class="help">
     Besoin d'aide pour autre chose ? Appuyez sur le bouton d'assistance en bas de l'écran.
   </div>
+
+  {% if set_aside_count %}
+  <div class="setaside"><a href="/simple/set-aside/">Voir ce qui est mis de côté ({{ set_aside_count }})</a></div>
+  {% endif %}
 
   {% if is_admin %}
   <div class="advanced">

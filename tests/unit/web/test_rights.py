@@ -66,7 +66,8 @@ ANYONE = {
 SIGN_IN_ACTIONS = {"/logout", "/login/local", "/setup/step/x"}
 # The two actions every signed-in person may take: asking a question and clearing it (ADR-0029 § 12);
 # and the simplified console's own "Demander à l'IA" button (CN4) — a `user` profile's whole point.
-USER_ACTIONS = {"/ask/ask", "/ask/new", "/simple/ask/x"}
+# M1 (ADR-0037) adds putting a finding aside and taking it back: a `user` may; "wanted" is checked in the route.
+USER_ACTIONS = {"/ask/ask", "/ask/new", "/simple/ask/x", "/simple/decide/x", "/simple/withdraw"}
 
 
 def build(tmp_path: Path, provider: FakeProvider | None = None):

@@ -34,6 +34,7 @@
     }
     a { color: #374151; }
     .empty { font-size: 15px; color: #6B7280; }
+    .declare { margin: 6px 0 0; padding: 8px 12px; background: #F3F4F6; border-radius: 10px; font-size: 12px; color: #374151; }
   </style>
 </head>
 <body>
@@ -53,6 +54,11 @@
         {% elif row.review_due %}<span class="due">Voulu : {{ row.reason }}. À confirmer ou à reprendre depuis le {{ row.until }}.</span>
         {% else %}Voulu : {{ row.reason }}. À revoir le {{ row.until }}.{% endif %}
       </div>
+      {% if row.kind == "accept" and row.can_withdraw %}{% set line = row.ref | declared_line(row.reason) %}{% if line %}
+      <div class="what">Pour que ce constat disparaisse vraiment, déclare le port dans <code>config/security.yml</code>
+        (rien n'est écrit à ta place : une déclaration est un geste à part) :</div>
+      <pre class="declare">{{ line }}</pre>
+      {% endif %}{% endif %}
     </div>
     {% if row.can_withdraw %}
     <form method="post" action="/simple/withdraw"><!--aistack:csrf-->

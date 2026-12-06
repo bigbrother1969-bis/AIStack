@@ -559,6 +559,33 @@ def intent(request: Request, domain: str, ref: str = Form("")) -> RedirectRespon
     return target
 
 
+_PORT_KINDS = ("sensitive", "critical")
+_PORT_FINDINGS = ("security:exposure.undeclared_on_all_interfaces", "security:exposure.reachable_from_anywhere")
+
+
+def _declared_line(ref: str, reason: str = "") -> str:
+    """The `declared_ports` line that would make a wanted port a declared one (ADR-0037 § 7); "" for any other finding.
+
+    Only shown, never written: declaring a port as expected is a declaration of its own (`security.yml`), not
+    a side effect of a click. The reason the administrator gave is proposed as the purpose of the port.
+    """
+
+    parts = ref.split(".")
+
+    if len(parts) == 4 and parts[0] == "security:exposure" and parts[1] in _PORT_KINDS and parts[2] in ("tcp", "udp") and parts[3].isdigit():
+        port = parts[3]
+    elif ref in _PORT_FINDINGS:
+        port = "<port>"
+    else:
+        return ""
+
+    purpose = (reason.strip() or "à préciser").replace("\\", "\\\\").replace('"', '\\"')
+
+    return f'declared_ports:\n  {port}: "{purpose}"'
+
+
+templates.env.filters["declared_line"] = _declared_line
+
 _SNOOZE = {"snooze1": 1, "snooze7": 7, "snooze30": 30}
 
 

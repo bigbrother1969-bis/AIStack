@@ -7,8 +7,8 @@ artifact:
   domain: Architecture
   criticality: C2
   confidence: Declared
-  version: 1.0
-  status: Proposed
+  version: 1.1
+  status: Accepted
   owner: Architecture
   created: 2026-12-06
   updated: 2026-12-06
@@ -25,9 +25,9 @@ relations:
 
 ## Status
 
-Proposed, 2026-12-06, by the owner. Scope and choices decided the same day
-("Je valide", after the proposal in
-`CADRAGE-2026-12-06-decisions-sur-les-constats.md`).
+Accepted, 2026-12-06, by the owner, once delivered (M0 to M3, A1, A2).
+Proposed the same day: scope and choices decided then ("Je valide", after the
+proposal in `CADRAGE-2026-12-06-decisions-sur-les-constats.md`).
 
 ## Context
 
@@ -76,6 +76,47 @@ subjects are made uniform (`boot_checks:<host>:<control>`) so that the same
 finding carries the same reference on the console, the cockpit and the
 boot-check page.
 
+### 5. An opinion of the AI, never a decision (M3)
+
+On the click of an administrator, under a finding that could be called
+wanted, the local AI is asked whether it looks like something done on
+purpose. Its answer is one of three closed words (`likely`, `unlikely`,
+`unknown`, written in English on a line of their own) and a reason in the
+reader's language; an answer that does not follow the format reads as
+`unknown`, never as `likely`. It is shown beside the finding as an opinion
+("c'est toi qui décides") and records nothing: "c'est voulu" stays a
+decision of the administrator alone. A finding of the gravest level is not
+asked about, and the same finding is asked once.
+
+### 6. What the vigil tells (A1)
+
+What is set aside is not told: a finding to fix or urgent set aside is not
+sent at once and a finding to watch is left out of the day's message; a
+finding of the health cockpit set aside is not told when it appears, and the
+morning summary leaves out the controls of this machine that are set aside.
+The finding stays recorded as present, so that it comes back in the
+messages, as one that went and came back, when its decision ends. The disk
+alerts (`ADR-0032`, D1) are not concerned: a disk that fills is never set
+aside.
+
+### 7. Wanted on a port: the line, not the write (A2)
+
+On the page of what is set aside, an administrator who called a port wanted
+is shown the line to add to `declared_ports` in `config/security.yml`, with
+the reason given as its purpose. Nothing is written: see the consequence on
+declarations below.
+
+## Implementation state
+
+| Step | State |
+|---|---|
+| M0 — the decisions module and its store | done — 2026-12-06 |
+| M1 — the simplified console: set aside, done, wanted, the page of what is set aside | done — 2026-12-06 |
+| M2 — the counts, the cockpit and the boot-check page follow the decisions | done — 2026-12-06 |
+| M3 — the opinion of the AI, beside the finding, never a decision | done — 2026-12-06 |
+| A1 — the vigil does not tell what is set aside | done — 2026-12-06 |
+| A2 — the line of `security.yml` shown under a wanted port | done — 2026-12-06 |
+
 ## Consequences
 
 - `src/aistack/decisions/store.py` writes to disk outside a transaction, on
@@ -90,9 +131,9 @@ boot-check page.
 - Deliberate acceptance is not a security declaration: it does not change
   what `config/security.yml` declares. Declaring a thing as expected stays a
   governed declaration, through its own route.
-- Delivery is in steps: the module and its store (M0), then the simplified
-  console (M1), then the counts, the cockpit, the boot-check page and the
-  notifications (M2).
+- Delivery was in steps: the module and its store (M0), the simplified console
+  (M1), the counts, the cockpit and the boot-check page (M2), the AI's opinion
+  (M3), then the vigil's notifications (A1) and the line of `security.yml` (A2).
 
 ## Open Points
 

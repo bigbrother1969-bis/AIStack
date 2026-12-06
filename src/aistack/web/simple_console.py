@@ -72,6 +72,7 @@ from typing import Any
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from aistack.ai_runtime.operations import split_intent
 from aistack.ai_runtime.reasoning_history import record_ai_reasoning
 from aistack.boot_checks.controls import ANOMALIES
 from aistack.boot_checks.definition import CRITICAL
@@ -354,6 +355,40 @@ def _session_key(person: str, domain: str) -> str:
     return f"{person}:{domain}"
 
 
+_INTENT_WORDS = {
+    "likely": "L'IA pense que c'est probablement voulu.",
+    "unlikely": "L'IA ne pense pas que ce soit voulu.",
+    "unknown": "L'IA ne peut pas dire si c'est voulu.",
+}
+
+
+def _intent_key(person: str, domain: str) -> str:
+    return f"{person}:{domain}:intent"
+
+
+def _intent_of(request: Request, t: Any, domain: str, ref: str) -> dict[str, Any]:
+    """What the AI said about whether this finding is wanted: asked, waiting, or its opinion (ADR-0037, M3)."""
+
+    person = current_session(request)
+    session = _sessions(request).get(_intent_key(person.subject if person else "", domain))
+
+    if session is None or session.get("ref") != ref:
+        return {"asked": False}
+
+    answer = session.get("answer")
+
+    if answer is None:
+        return {"asked": True, "pending": True}
+
+    if not answer.reachable:
+        message_key, parameters = describe_unreachable(answer.unreachable_reason)
+        return {"asked": True, "pending": False, "unreachable": t(message_key, **parameters)}
+
+    verdict, detail = split_intent(answer.response)
+
+    return {"asked": True, "pending": False, "verdict": verdict, "headline": _INTENT_WORDS[verdict], "detail": detail}
+
+
 def _item(gauge: _Gauge, request: Request, t: Any, focus: Entry | None = None, due: bool = False) -> dict[str, Any]:
     perfect = gauge.value == 100 and not gauge.not_measured
     ring_color = _GREY if gauge.not_measured else (_AMBER if gauge.has_issue else _GREEN)
@@ -376,6 +411,8 @@ def _item(gauge: _Gauge, request: Request, t: Any, focus: Entry | None = None, d
     if focus is not None and gauge.has_issue:
         is_admin = current_profile(request) == ADMIN
         finding = {"ref": focus.ref, "title": focus.title[:200], "can_accept": is_admin and focus.acceptable, "due": due}
+        if finding["can_accept"] and gauge.domain in AI_DOMAINS:
+            finding["intent"] = _intent_of(request, t, gauge.domain, focus.ref)
 
     return {
         "domain": gauge.domain,
@@ -426,7 +463,10 @@ def _index(request: Request) -> HTMLResponse:
             "headline": headline,
             "is_admin": current_profile(request) == ADMIN,
             "set_aside_count": len(active(decisions, now)),
-            "pending_any": any(item["pending"] for item in items),
+            "pending_any": any(
+                item["pending"] or bool(item["finding"] and item["finding"].get("intent", {}).get("pending"))
+                for item in items
+            ),
             "opinion_labels": {"reason": "Pourquoi", "explain": "En clair", "recommend": "Ce que tu pourrais faire"},
         },
     )
@@ -467,6 +507,53 @@ def ask(request: Request, domain: str) -> RedirectResponse:
             lambda found, done: record_ai_reasoning(found, done, history),
             context=finding.evidence_text(),
         )
+
+    request.app.state.run_in_background(run)
+    return target
+
+
+@router.post("/intent/{domain}", include_in_schema=False, dependencies=[USER_ACTION])
+def intent(request: Request, domain: str, ref: str = Form("")) -> RedirectResponse:
+    """Ask the AI whether the finding of this gauge looks wanted, in the background, once per finding (ADR-0037, M3).
+
+    An opinion shown beside the finding, never a decision. Only for what an administrator could call wanted,
+    so the question leaves the house for nothing else; the browser sends the reference, the server checks that
+    it is the finding the gauge shows now.
+    """
+
+    target = RedirectResponse(PREFIX + "/", status_code=303)
+
+    if domain not in AI_DOMAINS:
+        return target
+
+    if current_profile(request) != ADMIN:
+        raise HTTPException(status_code=403)
+
+    generated_dir: Path = request.app.state.generated_dir
+    now = _now()
+    decisions = decision_store.read(generated_dir)
+    entries = all_entries(generated_dir, socket.gethostname(), now)
+    focus = next(iter(shown_entries(entries, domain, decisions, now)), None)
+    if focus is None or focus.ref != ref or not focus.acceptable:
+        return target
+
+    person = current_session(request)
+    key = _intent_key(person.subject if person is not None else "", domain)
+    sessions = _sessions(request)
+    session = sessions.get(key)
+    if session is not None and session.get("ref") == ref:
+        return target
+
+    finding = _finding_for(domain, request)
+    if finding is None:
+        return target
+
+    session = {"ref": ref, "answer": None}
+    sessions[key] = session
+    ask_ai = request.app.state.ask_simple_console
+
+    def run() -> None:
+        session["answer"] = ask_ai(finding, "intent", "fr", finding.evidence_text())
 
     request.app.state.run_in_background(run)
     return target

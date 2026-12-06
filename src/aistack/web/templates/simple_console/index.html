@@ -173,6 +173,20 @@
           <input type="text" name="reason" maxlength="200" required placeholder="Pourquoi c'est voulu ?">
           <button class="fbtn" type="submit" name="action" value="accept">C'est voulu</button>
         </form>
+        {% set guess = item.finding.intent %}
+        {% if guess and not guess.asked %}
+        <form method="post" action="/simple/intent/{{ item.domain }}"><!--aistack:csrf-->
+          <input type="hidden" name="ref" value="{{ item.finding.ref }}">
+          <button class="fbtn" type="submit">L'IA pense-t-elle que c'est voulu ?</button>
+        </form>
+        {% elif guess and guess.pending %}
+        <p class="ai-pending">L'IA réfléchit à ce constat…</p>
+        {% elif guess and guess.unreachable %}
+        <p class="ai-unreachable">{{ guess.unreachable }}</p>
+        {% elif guess %}
+        <p class="ai-opinion"><strong>{{ guess.headline }}</strong> {{ guess.detail }}<br>
+          <small>Ce n'est qu'un avis : c'est toi qui décides.</small></p>
+        {% endif %}
         {% endif %}
       </div>
       {% endif %}

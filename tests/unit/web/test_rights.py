@@ -19,7 +19,13 @@ from aistack.authentication.sessions import LOCAL, OIDC, Session, SessionStore
 from aistack.i18n import Language, Languages
 from aistack.renderers.nav import SESSION_MARKER
 from aistack.web.app import create_app
-from aistack.web.authentication import ADMIN, SESSION_COOKIE, USER, Authentication, profile_of
+from aistack.web.authentication import (
+    ADMIN,
+    SESSION_COOKIE,
+    USER,
+    Authentication,
+    profile_of,
+)
 from aistack.web.exposure import Listeners
 from tests.unit.authentication_fake import CREDENTIALS, DEFINITION, ISSUER, FakeProvider
 from tests.unit.web_signed_in import as_user, signed_in
@@ -67,7 +73,7 @@ SIGN_IN_ACTIONS = {"/logout", "/login/local", "/setup/step/x"}
 # The two actions every signed-in person may take: asking a question and clearing it (ADR-0029 § 12);
 # and the simplified console's own "Demander à l'IA" button (CN4) — a `user` profile's whole point.
 # M1 (ADR-0037) adds putting a finding aside and taking it back: a `user` may; "wanted" is checked in the route.
-USER_ACTIONS = {"/ask/ask", "/ask/new", "/simple/ask/x", "/simple/decide/x", "/simple/withdraw"}
+USER_ACTIONS = {"/ask/ask", "/ask/new", "/simple/ask/x", "/simple/decide/x", "/simple/intent/x", "/simple/withdraw"}
 
 
 def build(tmp_path: Path, provider: FakeProvider | None = None):

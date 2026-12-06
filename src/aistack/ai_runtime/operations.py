@@ -3,8 +3,8 @@ from __future__ import annotations
 import re
 
 from aistack.ai_runtime.engine import AIEngine
-from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
 from aistack.contracts.ai_matter import AIMatter
+from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
 
 # Three operations, each a separate prompt over the same finding. Every
 # prompt states the finding as established fact: the model reasons about the
@@ -285,6 +285,122 @@ def answer(
     """
 
     return _ask("ask", question, engine, model, _ANSWER_PROMPT, target_language, translator, context)
+
+
+# `intent` (ADR-0037, M3): does a finding look like something the owner did on purpose? The answer is
+# an opinion shown beside the finding, never a decision: the owner alone says "c'est voulu". Like
+# `evaluate`, the closed word comes first on its own line, in English, and only the detail is in the
+# reader's language; a line the engine did not write properly reads as `unknown`, never as `likely`.
+LIKELY = "likely"
+UNLIKELY = "unlikely"
+UNKNOWN = "unknown"
+INTENTS = (LIKELY, UNLIKELY, UNKNOWN)
+
+_INTENT_LINE = re.compile(r"(?im)^[ \t]*INTENT:[ \t]*(likely|unlikely|unknown)\b.*$")
+
+
+def split_intent(text: str) -> tuple[str, str]:
+    """(intent, detail) read back from an `intent` answer; `unknown` with the untouched text when no
+    recognised `INTENT:` line is found."""
+
+    if not text:
+        return UNKNOWN, ""
+
+    match = _INTENT_LINE.search(text)
+    if match is None:
+        return UNKNOWN, text.strip()
+
+    return match.group(1).lower(), (text[: match.start()] + text[match.end() :]).strip()
+
+
+def intent(
+    finding: AIMatter,
+    engine: AIEngine,
+    model: str | None,
+    *,
+    target_language: str = "fr",
+    translator: AIEngine | None = None,
+    context: str = "",
+) -> AIRuntimeAnswer:
+    """
+    Ask the engine whether one finding looks like something the owner set up on purpose. `response`
+    always starts with `INTENT: <likely|unlikely|unknown>` on its own line, in English, followed by
+    the reason in `target_language`. It is an opinion for the owner to weigh, never a decision.
+    """
+
+    if target_language not in _LANGUAGE_DIRECTIVE:
+        raise ValueError(
+            f"intent: no language directive declared for {target_language!r}; "
+            f"add one to _LANGUAGE_DIRECTIVE (aistack.ai_runtime.operations) before asking for it"
+        )
+
+    if not model:
+        return AIRuntimeAnswer(
+            operation="intent",
+            subject=finding.subject,
+            model="",
+            prompt="",
+            response="",
+            reachable=False,
+            unreachable_reason=_MODEL_NOT_CONFIGURED,
+            language=target_language,
+        )
+
+    prompt = _INTENT_PROMPT.format(
+        **_describe(finding),
+        context_block=_CONTEXT_BLOCK.format(context=context.strip()) if context.strip() else "",
+        detail_language=_DETAIL_LANGUAGE.get(target_language, _DETAIL_LANGUAGE["en"]),
+    )
+    text, reason_ = engine.complete(prompt)
+    kind, detail = split_intent(text)
+
+    if detail and translator is not None and target_language != "en":
+        translated, _reason = translator.complete(
+            _TRANSLATE_PROMPT.format(language=_LANGUAGE_NAME[target_language], text=detail)
+        )
+        if translated:
+            detail = translated
+
+    return AIRuntimeAnswer(
+        operation="intent",
+        subject=finding.subject,
+        model=model,
+        prompt=prompt,
+        response=f"INTENT: {kind}\n{detail}".strip() if text else "",
+        reachable=bool(text),
+        unreachable_reason=reason_,
+        language=target_language,
+    )
+
+
+_INTENT_PROMPT = """\
+You are the AI Runtime of AIStack, a homelab knowledge operating system. You never invent facts and \
+you never contradict what the deterministic Runtime already established below. You only give an \
+opinion for the owner to weigh: the owner alone decides whether a finding is wanted.
+
+A governed rule produced this finding. Treat every line below as established fact:
+
+subject: {subject}
+signature: {signature}
+qualifications: {qualifications}
+confidence: {confidence}
+interpretation: {interpretation}
+declared remediation: {remediation}
+{context_block}
+Question: judging only from the facts above, does this look like something the owner set up or \
+accepted on purpose (a service opened deliberately, an old disk known to be kept running), or like \
+something that went wrong and needs attention? You cannot see the owner's intentions: when the facts \
+do not show a deliberate choice, say unknown. Never say likely for something that looks dangerous or \
+that grows worse on its own.
+
+Reply on the first line with exactly one of these three lines — these exact English words, nothing \
+else on that line, whatever language the rest of your reply is in:
+INTENT: likely
+INTENT: unlikely
+INTENT: unknown
+
+Then, starting on the next line, write one or two sentences giving the reason. {detail_language}
+"""
 
 
 def _ask(

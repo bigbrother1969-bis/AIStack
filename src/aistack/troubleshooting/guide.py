@@ -10,30 +10,42 @@ the declared `timeout`, otherwise a slow model would read as unreachable.
 
 from __future__ import annotations
 
-from aistack.config import configured
-
 import os
 import re
 from collections.abc import Callable, MutableMapping
-from pathlib import Path
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
-from aistack.ai_runtime.definition import AIRuntimeDefinition, GeminiDefinition, HostedDefinition, LocalEngineDefinition
 from aistack.ai_runtime.answer_guard import GuardedEngine
 from aistack.ai_runtime.choice import Step, plan, route_of
+from aistack.ai_runtime.definition import (
+    AIRuntimeDefinition,
+    GeminiDefinition,
+    HostedDefinition,
+    LocalEngineDefinition,
+)
 from aistack.ai_runtime.engine import AIEngine
 from aistack.ai_runtime.engine_switch import EngineSwitch, SwitchedEngine
-from aistack.ai_runtime.openai_chat_engine import OpenAIChatEngine
-from aistack.ai_runtime.policy import EXTERNAL, INTERNAL_ONLY, AIPolicy, current_policy
 from aistack.ai_runtime.gemini_engine import GeminiEngine
 from aistack.ai_runtime.hosted_engines import AnthropicEngine, OpenAIEngine
 from aistack.ai_runtime.ollama_engine import OllamaEngine
+from aistack.ai_runtime.openai_chat_engine import OpenAIChatEngine
 from aistack.ai_runtime.operations import answer as answer_question
-from aistack.ai_runtime.operations import choose, evaluate, explain, reason, recommend, system_directive
+from aistack.ai_runtime.operations import (
+    choose,
+    evaluate,
+    explain,
+    intent,
+    reason,
+    recommend,
+    system_directive,
+)
+from aistack.ai_runtime.policy import EXTERNAL, INTERNAL_ONLY, AIPolicy, current_policy
 from aistack.ai_runtime.yaml import load_ai_runtime_yaml
-from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
+from aistack.config import configured
 from aistack.contracts.ai_matter import AIMatter
+from aistack.contracts.ai_runtime_answer import AIRuntimeAnswer
 from aistack.contracts.runtime_finding import RuntimeFinding
 
 AI_RUNTIME = configured(Path(__file__).resolve().parents[1] / "ai_runtime" / "definitions" / "ai_runtime.yml")
@@ -55,6 +67,7 @@ _CALLS = {
     "ask": answer_question,
     "choose": choose,
     "evaluate": evaluate,
+    "intent": intent,
 }
 
 

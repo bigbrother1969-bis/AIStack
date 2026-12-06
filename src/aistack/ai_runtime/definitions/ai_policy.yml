@@ -68,6 +68,7 @@ kinds:
   choose: diagnosis
   ask: question
   evaluate: diagnosis
+  intent: diagnosis
 
 preferences:
   diagnosis:

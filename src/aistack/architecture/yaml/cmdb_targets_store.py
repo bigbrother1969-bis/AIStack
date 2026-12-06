@@ -42,7 +42,9 @@ def _load_target(data: Any, path: Path, index: int) -> CmdbProbeTargetDefinition
 
     _require(data, _REQUIRED_TARGET_FIELDS, label)
 
-    return CmdbProbeTargetDefinition(name=data["name"], url=data["url"])
+    return CmdbProbeTargetDefinition(
+        name=data["name"], url=data["url"], category=str(data.get("category") or "")
+    )
 
 
 def _require(data: dict, fields: tuple[str, ...], label: str) -> None:

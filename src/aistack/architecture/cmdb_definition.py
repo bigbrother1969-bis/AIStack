@@ -12,3 +12,6 @@ class CmdbProbeTargetDefinition:
 
     name: str
     url: str
+    # The owner's own word for the group the service belongs to ("Supervision"…), used by the access table
+    # (ADR-0038); empty: not classified.
+    category: str = ""

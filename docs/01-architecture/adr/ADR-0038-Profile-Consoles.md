@@ -87,6 +87,38 @@ with the reason in the reader's language. It is a right to read: it carries no
 CSRF token, as `SIGNED_IN_ONLY` does not. Actions keep `USER_ACTION` and
 `ADMIN_ACTION`; `advanced` does not act.
 
+### 6. The access table
+
+Which profile reaches which function is not written in the code of each page
+but in one table, which lists every screen of AIStack and every service of the
+house. It replaces the catalogue of cards of § 4.
+
+- **The screens** come from a catalogue in the code (`aistack.access.catalogue`).
+  Each has the lowest profile the code allows it to be opened to and the
+  audience it ships with. The code fixes that limit: Security can be shown to
+  advanced people and administrators, never to the public, whatever is ticked.
+- **The services of the house** come from the owner's `cmdb_probe_targets.yml`,
+  one entry per target, with an optional `category` (the owner's own word:
+  "Supervision", "Téléchargements"…). A service with no category is
+  "unclassified". Every service is closed to all but administrators until an
+  administrator ticks it.
+- **The owner's choices** are kept in `access_owner.yml`, a declaration written
+  by the settings page through the governed write (history, copy of the
+  previous file, record of who changed what). It holds only the choices; what
+  it does not mention keeps the default of the version, so a screen added by a
+  new release is never hidden by an old file. The shipped defaults are code and
+  are never replaced by a file of the configuration directory.
+- **The audience of an entry** is what was ticked, cut down to what its limit
+  allows. An administrator reaches everything and has no box to tick; an entry
+  the table does not know is closed to everyone else.
+- **What a box decides.** For a screen of AIStack, the card disappears and the
+  server refuses (B2). For a service of the house, only the card: the service
+  stays protected by what protects it already (its tunnel, the reverse proxy,
+  its own sign-in), and the settings page says so.
+- **Reading only.** The table decides who may see a screen. An action keeps its
+  own right (`USER_ACTION`, `ADMIN_ACTION`), whatever the table says of the
+  screen that offers it.
+
 ## Consequences
 
 - A profile that no code knows is treated as `user` by every guard that asks
@@ -102,18 +134,21 @@ CSRF token, as `SIGNED_IN_ONLY` does not. Actions keep `USER_ACTION` and
 | Step | State |
 |---|---|
 | B0 — the `advanced` profile, its group, the right to read and this decision | done — 2026-12-06 |
-| B1 — the declared catalogue of cards and its consistency test | planned |
-| B2 — the public homepage and the simplified console for everyone | planned |
-| B3 — the advanced homepage and console | planned |
-| B4 — the administrator homepage and console | planned |
-| B5 — the landing by profile, at the root and after signing in | planned |
-| B6 — the screens read by the local network, kept for `advanced` and above | planned |
+| B1 — the access table: the catalogue of screens, the services of the house, the owner's choices, the limit fixed by the code, and the test that the catalogue and the routers name the same screens | done — 2026-12-06 |
+| B2 — the guard that asks the table, the screens read by the local network kept for `advanced` and above | planned |
+| B3 — the settings page "Access by profile": ticking, governed write, record of changes | planned |
+| B4 — the three homepages, made from the table | planned |
+| B5 — the three consoles, made from the table | planned |
+| B6 — the landing by profile, at the root and after signing in; the full console page | planned |
 | B7 — the manuals and the release notes of 2.7 | planned |
 
 ## Open Points
 
-- The list of the services of the house open to everyone (name, address, one
-  sentence) is to be given by the owner before B2.
+- Which service of the house is shown to whom is the owner's choice, made on
+  the settings page (B3): nothing is opened by default.
+- A container found by *Nouveautés* and declared enters the table as
+  "unclassified", shown to administrators only; whether the declaration
+  also writes its `category` is to be decided with B3.
 - Whether the full console page stays open to any signed-in person or becomes
   administrators-only is to be checked against the reverse proxy's bookmarks
   before B6.

@@ -67,6 +67,8 @@ SCREENS: tuple[Entry, ...] = (
     _screen("selection", CONFIGURATION, ADVANCED, prefix="/selection"),
     _screen("priority", CONFIGURATION, ADVANCED, prefix="/priority"),
     _screen("network-discovery", CONFIGURATION, ADVANCED, prefix="/network-discovery"),
+    # This page: the administrator's alone, whatever the table says.
+    _screen("access-settings", CONFIGURATION, ADMIN, prefix="/access"),
     # The full console page: an administrator's, until the routing of 2.7 says otherwise (ADR-0038 B6).
     _screen("console", HOUSE, ADMIN, path="/console.html"),
 )

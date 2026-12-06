@@ -50,6 +50,7 @@ from aistack.timemachine.screen import ExpiringValue, live_network_tree
 from aistack.timemachine.tree import NetworkTreeNode
 from aistack.troubleshooting.findings import CollectFindings, qualified_findings
 from aistack.troubleshooting.guide import AskAI, ai_destination, ask_managed
+from aistack.web import access_settings as access_screen
 from aistack.web import ai_engines as ai_engines_screen
 from aistack.web import api_keys as api_keys_screen
 from aistack.web import (
@@ -319,6 +320,7 @@ def create_app(
     include(app, boot_check_screen.state_router)
     include(app, self_monitoring_screen.router, self_monitoring_screen.PREFIX)
     include(app, self_monitoring_screen.state_router)
+    include(app, access_screen.router, access_screen.PREFIX)
 
     @app.middleware("http")
     async def _who_is_signed_in(request: Request, call_next: Any) -> Response:

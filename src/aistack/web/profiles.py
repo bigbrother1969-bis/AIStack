@@ -176,6 +176,10 @@ def profiles_section(request: Request, t: Translator) -> str:
             )
         parts.append("</table>")
 
+    parts.append(
+        f'<p><a href="/access/" title="{escape_text(t("access.tooltip.link"))}">'
+        f'{escape_text(t("access.link"))}</a></p>'
+    )
     parts.append("</section>")
     return "".join(parts)
 

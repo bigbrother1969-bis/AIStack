@@ -78,7 +78,11 @@ def events(
     expired: Window | None,
     now: datetime,
     definition: SecurityDefinition,
+    hidden: frozenset[str] = frozenset(),
 ) -> Outcome:
+    """`hidden`: the keys a person put aside (ADR-0037), neither told at once nor in the day's message;
+    a finding that comes back from there is told again, as one that went and came back."""
+
     found: list[Event] = []
 
     if expired is not None and previous.known:
@@ -94,7 +98,7 @@ def events(
     first = not previous.security_known
 
     # To fix and urgent: told once while they stand.
-    serious = {item["key"]: item for item in findings if item.get("severity") in (FIX, URGENT)}
+    serious = {item["key"]: item for item in findings if item.get("severity") in (FIX, URGENT) and item["key"] not in hidden}
     told = {key for key in previous.security_told if key in serious}
 
     for key, item in serious.items():
@@ -118,8 +122,8 @@ def events(
 
     if local.hour >= definition.digest_hour and previous.digest_day != today:
         digest_day = today
-        shown = [item for item in watching.values() if not is_held(item, in_window)]
-        held = len(watching) - len(shown)
+        shown = [item for item in watching.values() if not is_held(item, in_window) and item["key"] not in hidden]
+        held = sum(1 for item in watching.values() if is_held(item, in_window))
         collected = _instant(report.get("collected_at"))
         stale = collected is None or now - collected > STALE_AFTER
         lines: list[str] = []

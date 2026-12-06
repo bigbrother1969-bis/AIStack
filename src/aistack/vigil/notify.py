@@ -144,8 +144,13 @@ def events(
     snapshot: Snapshot | None,
     proposals: Sequence[store.Proposal],
     invalid: Sequence[dict[str, str]] = (),
+    hidden: frozenset[str] = frozenset(),
 ) -> tuple[list[Event], State]:
-    """The events between `previous` and now, and the state to keep."""
+    """The events between `previous` and now, and the state to keep.
+
+    `hidden`: the keys of the findings a person put aside (ADR-0037); one that appears is not told, but
+    it is still recorded as present, so that it is not told as new when it comes back from there.
+    """
 
     found: list[Event] = []
     current = State(
@@ -161,7 +166,7 @@ def events(
         current.findings = tuple(sorted(f.key for f in snapshot.findings))
         if previous.known:
             before = set(previous.findings)
-            new = [f for f in snapshot.findings if f.key not in before]
+            new = [f for f in snapshot.findings if f.key not in before and f.key not in hidden]
             for finding in new:
                 if finding.domain == HOSTS_DOMAIN:
                     found.append(Event("host", t("notify.event.host", text=_said(t, finding)), urgent=True))

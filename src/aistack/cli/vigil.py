@@ -31,19 +31,32 @@ import yaml
 
 from aistack import arrivals
 from aistack.api_keys import apply_to_environ
+from aistack.boot_checks.load import load_boot_checks_yaml
+from aistack.boot_checks.usage import read_samples as read_disk_samples
+from aistack.config import configured
 from aistack.data_budget.budget import compact_if_due, human_size, load_data_budget
+from aistack.declaration.validate import read_invalid
 from aistack.dock import proposals as store
 from aistack.hosts.records import load_hosts_declaration
 from aistack.i18n import default_languages, translator_for
 from aistack.instance.yaml import load_instance_config_yaml
-from aistack.boot_checks.load import load_boot_checks_yaml
-from aistack.boot_checks.usage import read_samples as read_disk_samples
-from aistack.config import configured
-from aistack.declaration.validate import read_invalid
 from aistack.security import series, window
 from aistack.security.definition import SecurityDefinition
 from aistack.security.yaml import load_security_yaml
-from aistack.vigil import boot_notify, disk_notify, notify, security_notify, self_monitoring, snapshot
+from aistack.vigil import (
+    boot_notify,
+    disk_notify,
+    notify,
+    security_notify,
+    self_monitoring,
+    snapshot,
+)
+from aistack.web.decided import (
+    decided_indicator,
+    hidden_boot_controls,
+    hidden_cockpit_keys,
+    hidden_security_keys,
+)
 
 GENERATED_DIR = Path("reports/generated")
 # One start-up check pass, the wait for the AI engine included (`boot_checks.choice.ASK_SECONDS`, 300 s, is the engine's share).
@@ -217,7 +230,16 @@ def _boot_summary(t: Callable[..., str], previous: notify.State, generated: Path
     """The morning summary of the start-up checks (ADR-0032, B6); a declaration that cannot be read must not stop the vigil."""
 
     try:
-        return boot_notify.events(t, previous, generated, load_boot_checks_yaml(BOOT_CHECKS), now, timezone_name)
+        return boot_notify.events(
+            t,
+            previous,
+            generated,
+            load_boot_checks_yaml(BOOT_CHECKS),
+            now,
+            timezone_name,
+            hidden_boot_controls(generated, now),
+            lambda shown: decided_indicator(generated, shown, now),
+        )
     except (OSError, ValueError, yaml.YAMLError) as error:
         print(f"vigil: boot_checks.yml not read ({error}); no morning summary", flush=True)
         return [], previous.boot_summary_day
@@ -248,16 +270,24 @@ def one_pass(generated: Path, gotify: notify.Gotify | None, dry_run: bool, rende
         _render(generated)
     t = translator_for(default_languages().reference)
     previous = notify.read_state(generated)
+    now = datetime.now(timezone.utc)
+    taken = snapshot.read(generated)
     found, current = notify.events(
-        t, previous, snapshot.read(generated), store.all_proposals(generated), read_invalid(generated)
+        t,
+        previous,
+        taken,
+        store.all_proposals(generated),
+        read_invalid(generated),
+        hidden_cockpit_keys(generated, [finding.key for finding in taken.findings] if taken is not None else [], now),
     )
     appeared, following = _arrivals(generated)
     found += [notify.arrival_event(t, arrival) for arrival in appeared]
     definition = _security_definition()
-    now = datetime.now(timezone.utc)
     expired = None if dry_run else window.close_if_expired(generated, now)
     opened = window.current(generated, now)
-    told = security_notify.events(t, previous, series.read_report(generated), opened, expired, now, definition)
+    told = security_notify.events(
+        t, previous, series.read_report(generated), opened, expired, now, definition, hidden_security_keys(generated, now)
+    )
     found += told.events
     summary, summary_day = _boot_summary(t, previous, generated, now, definition.digest_timezone)
     found += summary

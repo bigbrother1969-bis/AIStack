@@ -20,7 +20,7 @@ from pathlib import Path
 from aistack.boot_checks.controls import ANOMALIES
 from aistack.boot_checks.definition import BootChecksDefinition
 from aistack.boot_checks.phrases import say
-from aistack.boot_checks.screen import read_indicators, sentence
+from aistack.boot_checks.screen import Indicator, read_indicators, sentence
 from aistack.boot_checks.state import Verdict, read_verdict
 from aistack.security.window import zone
 from aistack.vigil.notify import Event, State
@@ -42,7 +42,7 @@ def _label(t: Callable[..., str], control: str) -> str:
     return control if said == key else said
 
 
-def _details(t: Callable[..., str], verdict: Verdict | None) -> list[str]:
+def _details(t: Callable[..., str], verdict: Verdict | None, hidden: frozenset[str] = frozenset()) -> list[str]:
     """The controls to watch, then what failed since the start and is resolved, a few of each."""
 
     if verdict is None:
@@ -51,7 +51,7 @@ def _details(t: Callable[..., str], verdict: Verdict | None) -> list[str]:
     lines = [
         t("notify.event.boot_anomaly", control=_label(t, result.control), summary=say(t, result.summary))
         for result in verdict.results
-        if result.status in ANOMALIES
+        if result.status in ANOMALIES and result.control not in hidden
     ][:SHOWN]
     resolved = [item for item in verdict.incidents if item.resolved_at is not None]
     lines.extend(
@@ -69,8 +69,14 @@ def events(
     definition: BootChecksDefinition,
     now: datetime,
     timezone_name: str,
+    hidden: frozenset[str] = frozenset(),
+    decided: Callable[[Indicator], Indicator] | None = None,
 ) -> tuple[list[Event], str]:
-    """The day's summary, when it is due, and the day to keep."""
+    """The day's summary, when it is due, and the day to keep.
+
+    `hidden`: the controls of this machine a person put aside (ADR-0037); `decided` gives this
+    machine's indicator without them. Neither touches the machines that are not this one.
+    """
 
     local = now.astimezone(zone(timezone_name))
     today = local.date().isoformat()
@@ -85,14 +91,20 @@ def events(
     if not previous.known:
         return [], today
 
-    indicators = read_indicators(generated, now)
+    indicators = [
+        (host, decided(shown) if host is None and decided is not None else shown)
+        for host, shown in read_indicators(generated, now)
+    ]
     found = [Event("boot", t("notify.event.boot_summary"))]
     urgent = False
 
     for host, shown in indicators:
         text, _ = sentence(t, shown, host)
         found.append(Event("boot", "· " + text))
-        found.extend(Event("boot", "  " + line) for line in _details(t, read_verdict(generated, host)))
+        found.extend(
+            Event("boot", "  " + line)
+            for line in _details(t, read_verdict(generated, host), hidden if host is None else frozenset())
+        )
         urgent = urgent or shown.status == CRITICAL
 
     if urgent:

@@ -91,3 +91,18 @@ def decided_indicator(generated_dir: Path, shown: Indicator, now: datetime) -> I
         status = PENDING if waiting else OK
 
     return replace(shown, status=status, anomalies=len(kept))
+
+
+def hidden_boot_controls(generated_dir: Path, now: datetime) -> frozenset[str]:
+    """The start-up controls of this machine that are set aside: the morning summary does not tell them."""
+
+    decisions = store.read(generated_dir)
+
+    if not decisions:
+        return frozenset()
+
+    host = socket.gethostname()
+    prefix = f"boot_checks:{host}:"
+    refs = set_aside_refs(boot_entries(generated_dir, host), decisions, now)
+
+    return frozenset(ref.removeprefix(prefix) for ref in refs if ref.startswith(prefix))

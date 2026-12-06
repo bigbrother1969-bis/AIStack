@@ -179,7 +179,29 @@ services:
 # act; this is where it is recorded.
 # ---------------------------------------------------------------
 #
-# **2.6.0 — published 2026-12-03, current; also `latest`.**
+# **2.7.0 — published 2026-12-06, current; also `latest`.**
+#
+#   bigbrother1969/aistack-core:2.7.0
+#   @sha256:e4612cbf7791a900550ee65c5009ebbdf473ffd15148da2e9d32fa3153de35ce
+#
+# Built from 6a66b4f1 (tag v2.7.0) on the reference host, behind the
+# terms OPS-0002 § *Publishing an image* requires: a clean tree, `main`,
+# HEAD equal to origin/main, and the chain green (5057 tests) on that same
+# commit, already run once on the reference host just after the pull, not
+# replayed for the build. Before the build, the previous version (2.6.0)
+# was pulled again and matched its recorded digest. Pushed under its
+# version and as `latest` — both name the same digest; its `revision`
+# label is 6a66b4f130973f06c437a36a247e55e12afe6852. The digest is that
+# of the manifest list the registry holds.
+# 2.7.0 gives each profile a page of its own — a homepage of cards for
+# someone not signed in, the light console for a user, the same enriched
+# with the health banner for the new "advanced" profile, the full console
+# for an administrator — and lets the administrator decide, on one page
+# (`/access/`), what each profile may open (ADR-0038). Every console now
+# shares the same left column and shows the disks.
+# `docs/04-handbook/RELEASE-NOTES.md`'s 2.7.0 entry gives the full account.
+#
+# **2.6.0 — published 2026-12-03, previous.**
 #
 #   bigbrother1969/aistack-core:2.6.0
 #   @sha256:2f5ef2f840d0495c2edcf0d20599384cf66b1b2e1f45e122f43790f6c6253238

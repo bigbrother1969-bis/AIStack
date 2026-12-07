@@ -9,9 +9,9 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 23
+  version: 24
   created: 2026-07-04
-  updated: 2026-12-03
+  updated: 2026-12-07
 ---
 
 # AIStack
@@ -463,7 +463,11 @@ AIStack transforms observations into sustainable knowledge assets.
   (unhealthy, holding the network of a container restarted after them, or failing
   a probe you declare) and restarts them in the order their dependencies need. It
   acts for 30 minutes, only on a container seen stuck twice in a row, at most twice
-  an hour each, and tells Gotify when one does not come back.
+  an hour each, and tells Gotify when one does not come back. **Added after 2.7.0**
+  (`ADR-0025` § 7): a fourth sign, the container *left behind* — stopped, though its
+  restart policy (`always`, `unless-stopped`) says it should run, and stopped when
+  the watch began (an `apt upgrade` that stopped containers, a start that failed
+  with the others). One started on demand (`restart: "no"`) is never touched.
 - **New arrivals — as of 2.0.0** — the vigil says, once, a container that no service
   declares (seen on two passes in a row), and the *Nouveautés* screen proposes it
   with a prefilled name, category and description and one click that declares it; a

@@ -773,10 +773,18 @@ has been replaced since. Docker's restart policy sees nothing, since
 nothing fell over. The `restart-watch` service finds them and restarts
 them in the order their dependencies need.
 
-A container is judged stuck by one of three signs: its healthcheck says
-"unhealthy"; it shares the network of a container started after it; or,
-with no healthcheck, the probe you declared for it gets no answer. A
-stopped container is never restarted.
+A container is judged stuck by one of four signs: its healthcheck says
+"unhealthy"; it shares the network of a container started after it; with
+no healthcheck, the probe you declared for it gets no answer; or it was
+left stopped though its restart policy (`always` or `unless-stopped`)
+says it should run.
+
+That last case is an `apt upgrade` or a start that stopped containers:
+only a container that stopped within 5 minutes after the watch began is
+restarted. A container started on demand (`restart: "no"`) is never
+touched, nor one you stop while the watch is running. To keep an
+`unless-stopped` container stopped, give it `docker update --restart=no
+<name>` or put it under `never`.
 
 Safeguards: the watch acts only for 30 minutes after it starts (which
 follows Docker's start), only on a container seen stuck two passes in a

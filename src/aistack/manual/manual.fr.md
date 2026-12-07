@@ -810,10 +810,19 @@ remplacé depuis. La politique de redémarrage de Docker ne voit rien, car
 rien n'est tombé. Le service `restart-watch` les repère et les relance
 dans l'ordre que leurs dépendances demandent.
 
-Un conteneur est jugé bloqué à l'un de ces trois signes : son contrôle de
+Un conteneur est jugé bloqué à l'un de ces quatre signes : son contrôle de
 santé dit « unhealthy » ; il partage le réseau d'un conteneur démarré
-après lui ; ou, s'il n'a aucun contrôle de santé, la sonde que tu as
-déclarée pour lui ne répond pas. Un conteneur arrêté n'est jamais relancé.
+après lui ; s'il n'a aucun contrôle de santé, la sonde que tu as déclarée
+pour lui ne répond pas ; ou il est resté arrêté alors que sa politique de
+redémarrage (`always` ou `unless-stopped`) veut qu'il tourne.
+
+Ce dernier cas est celui d'un `apt upgrade` ou d'un démarrage qui a arrêté
+des conteneurs : seul un conteneur arrêté au plus 5 minutes après le
+démarrage de la surveillance est relancé. Un conteneur lancé à la demande
+(`restart: "no"`) n'est jamais touché, ni un conteneur que tu arrêtes
+pendant que la surveillance tourne. Pour garder arrêté un conteneur
+`unless-stopped`, passe-le en `docker update --restart=no <nom>` ou
+mets-le dans `never`.
 
 Garde-fous : la surveillance n'agit que pendant 30 minutes après son
 propre démarrage (qui suit celui de Docker), seulement sur un conteneur vu

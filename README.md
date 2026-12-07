@@ -9,7 +9,7 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 25
+  version: 26
   created: 2026-07-04
   updated: 2026-12-07
 ---
@@ -30,12 +30,11 @@ AIStack does not aim to build the most powerful infrastructure.
 
 **Its ambition is to build the best understood and most sustainable one.**
 
-**New in 2.7 — every person now opens a page of their own, and the administrator decides what each
-profile may open: a homepage of cards for someone not signed in, the light console for a user, the
-same enriched with the health banner for the new advanced profile, the full console for an
-administrator, all built from one table of what AIStack and the home offer: see
-[What is new in 2.7](#what-is-new-in-27) below.** Since 2.6: AIStack acting, for the first time, on a
-failed systemd unit the start-up checks found, in [What was new in 2.6](#what-was-new-in-26).
+**New in 2.8 — the restart watch brings back the containers that a start or an `apt` left stopped,
+where it used to restart only the ones that came up stuck: see [What is new in 2.8](#what-is-new-in-28)
+below.** Since 2.7: every person opening a page of their own, and the administrator deciding what each
+profile may open, in [What was new in 2.7](#what-was-new-in-27). Since 2.6: AIStack acting, for the first
+time, on a failed systemd unit the start-up checks found, in [What was new in 2.6](#what-was-new-in-26).
 Since 2.5: AIStack watching its own
 console, judging its own AI answers, and the start-up checks open to everyone, in
 [What was new in 2.5](#what-was-new-in-25). Since 2.4: profiles, the Linux services found
@@ -48,12 +47,36 @@ principles back, and how, in
 
 ---
 
-## What is new in 2.7
+## What is new in 2.8
 
-AIStack 2.7 gives each person a page of their own. Someone who is not signed in sees a homepage of
+AIStack 2.8 teaches the restart watch two more cases. Until now it restarted only containers that
+came up *running but stuck*; a container that stayed *stopped* — after an upgrade of the GPU driver,
+on 2026-12-07 — was left to nobody.
+
+- **A container left stopped is started again after a start.** Stopped though its restart policy
+  (`always`, `unless-stopped`) says it should run, and down when Docker came up or within five minutes
+  after the watch began: it is restarted like the stuck ones, in the order its dependencies need, in
+  the same window and with the same limits. One started on demand (`restart: "no"`) is never touched.
+  `ADR-0025` § 7.
+- **And after an `apt`.** An `apt` that installed, upgraded or removed packages reopens the watch's
+  30-minute window; the containers it stopped are restarted the same way. The watch reads the apt runs
+  from the host collector's records, so the machine must be traced in `hosts.yml` under its own name.
+  `ADR-0025` § 8.
+- **Scope, for now.** A container you stopped by hand while it is `unless-stopped` is started again
+  too: keep it stopped with `docker update --restart=no <name>` or `never`. The five minutes allowed
+  after an `apt` are a margin not yet measured on a real run.
+
+*Everything that changed, version by version, in plain language:*
+[`docs/04-handbook/RELEASE-NOTES.md`](docs/04-handbook/RELEASE-NOTES.md).
+
+---
+
+## What was new in 2.7
+
+AIStack 2.7 gave each person a page of their own. Someone who was not signed in saw a homepage of
 cards and nothing about the machine; a user, the light console; an advanced person, the same enriched
 with the health banner and the diagnostic cards; an administrator, the full console — and the
-administrator decides, on one page, what each profile may open.
+administrator decided, on one page, what each profile may open.
 
 - **The root leads everyone to their page.** `/`, and the page you land on after signing in, follow
   the profile. Not signed in: the homepage `/home`, made of cards only — the AIStack screens and the
@@ -72,6 +95,10 @@ administrator decides, on one page, what each profile may open.
 - **The same left column, and the disks, on every console.** The logo, the notices, the link to the
   GHE method, the session, the language and Settings are drawn once and shared by the full console,
   the light console and the homepages; each console shows the occupation of the data disks.
+- **Also in 2.7.0, told here since 2.8.** A data disk crossing a level is told to Gotify at once; every
+  data disk has a gauge on the consoles and the health page; a start-up check reads the download
+  folders; and the light console lets you set a finding aside (1, 7 or 30 days, "it is done", "it is
+  wanted"). See the capabilities below and the release notes.
 - **Scope, for now.** A home service is only a card: unticking it removes the card, it does not close
   the service, which keeps its own access. `access_owner.yml` edited by hand is not validated against
   the declarations; the page is the supported way.
@@ -313,8 +340,11 @@ explain and act on it:
 
 AIStack transforms observations into sustainable knowledge assets.
 
-### Concrete capabilities, as of 2.7.0
+### Concrete capabilities, as of 2.8.0
 
+- **Disks told at once, and a gauge for each — new as of 2.7.0** — a data disk that crosses 90 % (or has 200 GB or less free, or would be full within 6 hours at its recent pace) is told to Gotify when the vigil sees it, urgently at 97 % or 100 GB left, once while it lasts and once more when it recovers; every data disk has a gauge on the consoles and, with its trend over several days, on the health page. Thresholds in `boot_checks.yml`; `data_disk_alerts: false` turns the message off. `ADR-0032` § 8 and § 10.
+- **A start-up check on the download folders — new as of 2.7.0** — the folders you declare as `downloads` are read, never written, and compared with `downloads_libraries`: duplicates of a library file (same size), files waiting for more than 72 hours, executables. A folder that cannot be read is *not read*, never clean. `ADR-0032` § 9.
+- **Set a finding aside — new as of 2.7.0** — on the light console, "1 day / 7 days / 30 days", "It is done" and, for an administrator, "It is wanted" (with a reason, reviewed after 90 days); a finding that gets worse comes back, nothing is hidden for good, every gesture is journaled; the administrator may ask the AI whether a finding is probably wanted — an opinion, never a decision. `ADR-0037`.
 - **One page per profile, decided from one table — new as of 2.7.0** — the root leads each person to a page of their own: a homepage of cards for someone not signed in (nothing about the machine), the light console for a user, the same enriched with the health banner and the diagnostic cards for the new *advanced* profile, the full console for an administrator. The administrator decides on `/access/` what each profile may open: an unticked AIStack screen disappears and is refused by the server, an unticked home service only loses its card; the choice is kept in `access_owner.yml` with its history. The four pages share the same left column, and every console shows the disks. [`ADR-0038`](docs/01-architecture/adr/ADR-0038-Profile-Consoles.md).
 - **Restarting a failed systemd unit the start-up checks found — new as of 2.6.0** — an admin
   clicks "Appliquer" next to a failed unit on `/boot-check/`; a separate, privilege-minimal
@@ -463,7 +493,7 @@ AIStack transforms observations into sustainable knowledge assets.
   (unhealthy, holding the network of a container restarted after them, or failing
   a probe you declare) and restarts them in the order their dependencies need. It
   acts for 30 minutes, only on a container seen stuck twice in a row, at most twice
-  an hour each, and tells Gotify when one does not come back. **Added after 2.7.0**
+  an hour each, and tells Gotify when one does not come back. **New as of 2.8.0**
   (`ADR-0025` § 7): a fourth sign, the container *left behind* — stopped, though its
   restart policy (`always`, `unless-stopped`) says it should run, and stopped when
   the watch began (an `apt upgrade` that stopped containers, a start that failed
@@ -861,8 +891,8 @@ got past its absence.
   and criteria 2.5 and 2.6 of the official validation suite (`STD-0300`) fail the
   day the bundle is no longer `clean: True`.
 
-**As of 2.7.0**: `pytest -q` — **5057 passed**; `ruff check src tests` — all
-checks passed; `mypy` — no issues found in **734 source files**;
+**As of 2.8.0**: `pytest -q` — **5077 passed**; `ruff check src tests` — all
+checks passed; `mypy` — no issues found in **735 source files**;
 `python -m aistack.cli.knowledge_integrity` — **76 knowledge artifacts**,
 `blocking: 0   warnings: 0   clean: True`.
 

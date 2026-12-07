@@ -7,11 +7,11 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 1.29
+  version: 1.30
   status: Draft
   owner: Foundation
   created: 2026-09-04
-  updated: 2026-12-06
+  updated: 2026-12-07
 
 relations:
   references:
@@ -40,6 +40,51 @@ it says what the build was *for*.
 
 ---
 
+## 2.8.0 — 2026-12-07
+
+**The restart watch now brings back the containers that a start or an `apt` left stopped. `latest` names this
+version.**
+
+### What you may notice
+
+- **A container left stopped is started again after a start.** After a start of Docker or of the machine, a container
+  that is stopped though its restart policy (`always`, `unless-stopped`) says it should run — it was down when Docker
+  came up, or its start failed with the others — is restarted like the stuck ones: in the order its dependencies need
+  (the container whose network it shares first), within the same 30-minute window and the same limits, and told to
+  Gotify when it does not come back. A container started on demand (`restart: "no"`) is never touched. This is what
+  was missing on 2026-12-07, when an upgrade of the GPU driver left two containers stopped through a reboot and nothing
+  brought them back. `ADR-0025` § 7.
+- **And after an `apt`.** An `apt` that installed, upgraded or removed packages reopens the watch's 30-minute window,
+  with no start needed; the containers it stopped — between a minute before it began and five minutes after it ended —
+  are restarted the same way. The watch reads the apt runs from the records of the host collector, so the machine must
+  be traced in `hosts.yml` under its own name; the watch says on its first line when it is not. `ADR-0025` § 8.
+- The screen *Relance au démarrage* shows these containers with their reason, and the manual describes both cases.
+
+### To do when upgrading
+
+- Set `AISTACK_VERSION=2.8.0` in `.env`, then `docker compose pull && docker compose up -d` (every service, not only
+  `web`).
+- For the restart after an `apt`: `hosts.yml` must list the machine under its host name, with the directory its
+  collector writes to. Nothing else to declare.
+
+### Not changed
+
+Everything from 2.7.0 works as before. Your `./config` and your data are kept.
+
+### Known limits
+
+- A container with `unless-stopped` that you stopped by hand is started again by the watch after a start of the
+  machine, or in the minutes after an `apt`. Keep it stopped with `docker update --restart=no <name>`, or list it under
+  `never` in `restart_watch.yml`.
+- The watch sees an `apt` up to 15 minutes after it (the collector passes every 15 minutes). The five minutes it allows
+  after the end of the run are a margin, not yet measured on a real one.
+- Outside the window of a start or of an `apt`, a stopped container is not judged.
+
+`pytest -q` — 5077 passed; `mypy` — 735 files; 76 knowledge artifacts,
+`blocking: 0   warnings: 0   clean: True`.
+
+---
+
 ## 2.7.0 — 2026-12-06
 
 **Each profile now opens a page of its own: the person who is not signed in gets a homepage of cards, a user or an
@@ -63,6 +108,35 @@ each profile may open. `latest` names this version.**
   full console, the light console and the homepages.
 - **The disks' occupation on every console**, read at each display, and **the homelab's health banner, read only, on
   the advanced console** (written beside the console each time it is generated).
+
+### Also in this version, told here since 2026-12-07
+
+These reached 2.7.0 with the rest and were not said in these notes when it was published.
+
+- **A full data disk is told at once.** A disk that crosses 90 % (or has 200 GB or less left, or would be full within
+  6 hours at its recent pace) sends a Gotify message when the vigil sees it, every 15 minutes at the latest; at 97 % or
+  100 GB left the message is urgent. It is said once while it lasts, and once again when the disk is back under 85 %
+  with more than 250 GB free. `data_disk_alerts: false` in `boot_checks.yml` turns it off. Until then only the 08:00
+  summary told it: on 2026-12-05 a disk went from 90 % to full in about eleven hours with nothing said before the
+  morning.
+- **A gauge for every data disk, on the console and on the health page.** One bar per disk with its percentage, its
+  free space, its level (normal, to watch, critical) and, when the vigil has enough readings, "+X GB/h — full in about
+  N h". The health page adds the trend over several days ("+X GB/day — full in about N days", "no fill expected within
+  a year", "the disk does not grow", or "not measured yet — history too short"); a gauge never says "stable" without a
+  measure. A disk that could not be read is shown as not measured, never as green.
+- **A new start-up check, "Downloads".** It reads (never writes) the folders you declare as `downloads` and compares
+  them with your `downloads_libraries`: files that are also in a library with the same size (duplicates, a warning),
+  files waiting for more than 72 hours (a warning, grouped by sub-folder), and executables (`.exe .scr .bat .com
+  .msi`, critical, whatever their size). A folder that is missing or too large to read is "not read", never "clean".
+  It is skipped until you declare the folders in `boot_checks.yml`, and it rings only in the 08:00 summary.
+- **Set aside what is wanted, on the light console.** Under the worst finding of each gauge (Security, Backups, Disk
+  space), "1 day / 7 days / 30 days" (any signed-in account), "It is done" (any account; hides it for 30 minutes, and
+  it returns if still found) and "It is wanted" (an administrator, with a reason; reviewed automatically after 90
+  days). A finding that gets worse comes back by itself; one at maximum severity can be paused, never accepted.
+  Nothing disappears: "See what is set aside (N)" lists it all and lets you take it back, and every gesture is
+  journaled (who, what, when). An administrator may also ask the AI, on a click, whether the finding is probably
+  wanted: an opinion only, nothing is recorded. The Gotify messages, the vigil's events and the `/boot-check/` page
+  still count what is set aside. `ADR-0037`.
 
 ### To do when upgrading
 

@@ -48,6 +48,13 @@ plus.
 | **Utilisateur** | tout autre compte du fournisseur | la console allégée : les jauges, les disques, ce qui est à traiter, et les écrans qui lui sont ouverts |
 | *Non connecté* | — | l'accueil (des cartes seulement), l'aide, les mentions légales, la licence, la langue |
 
+Le réseau plafonne le profil. L'administrateur n'administre que depuis le réseau
+local, Tailscale ou WireGuard (l'adresse locale d'AIStack, port 8186) : par
+l'adresse publique, il a le profil Avancé, il consulte et n'agit pas. Le réseau
+ne donne jamais plus de droits, il peut seulement en retirer ; il est jugé à
+chaque page, pas à la connexion. Pour administrer, ouvre AIStack par son adresse
+locale ; le compte de secours, lui, est déjà local.
+
 Une action refusée affiche une page qui dit pourquoi. Le profil est relu à
 chaque connexion : retirer quelqu'un du groupe chez le fournisseur prend effet
 à sa connexion suivante.
@@ -91,7 +98,7 @@ session, la langue et les Paramètres.
 | *Non connecté* | l'accueil `/home` | des cartes seulement : les écrans d'AIStack et les services de la maison que l'administrateur a ouverts à tous. Ni jauge, ni constat, ni état de la machine |
 | **Utilisateur** | la console allégée `/simple` | les quatre jauges, l'occupation des disques, les constats à traiter, les cartes de ce qui lui est ouvert |
 | **Avancé** | la console allégée enrichie `/simple` | la même, plus le bandeau d'état de santé du homelab en lecture seule et les cartes de diagnostic |
-| **Administrateur** | la console complète `/console.html` | tout ; seul l'administrateur l'ouvre, les autres sont renvoyés vers leur page |
+| **Administrateur** | la console complète `/console.html` | tout ; seul l'administrateur l'ouvre, depuis le réseau local, les autres sont renvoyés vers leur page |
 
 Le bandeau d'état de santé de l'avancé est celui de la console complète, écrit à côté d'elle à chaque génération de la
 console : il apparaît après la première génération qui suit la mise à jour.

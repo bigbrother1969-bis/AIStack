@@ -45,6 +45,13 @@ A session ends after **8 hours without activity** or **7 days** at most.
 | **User** | any other provider account | the light console: the gauges, the disks, what needs attention, and the screens opened to them |
 | *Signed out* | — | the homepage (cards only), help, legal notice, licence, language |
 
+The network caps the profile. The administrator administers only from the local
+network, Tailscale or WireGuard (AIStack's local address, port 8186): through
+the public address they have the Advanced profile, they read and act on
+nothing. The network never gives more rights, it can only take some away; it is
+judged at every page, not at sign-in. To administer, open AIStack by its local
+address; the fallback account is already a local one.
+
 A refused action shows a page saying why. The profile is read at each
 sign-in: removing someone from the group at the provider takes effect at
 their next sign-in.
@@ -88,7 +95,7 @@ the language and Settings.
 | *Signed out* | the homepage `/home` | cards only: the AIStack screens and the home's services the administrator opened to everyone. No gauge, no finding, no machine state |
 | **User** | the light console `/simple` | the four gauges, the occupation of the disks, what needs attention, the cards of what is open to them |
 | **Advanced** | the enriched light console `/simple` | the same, plus the homelab's health banner, read only, and the diagnostic cards |
-| **Administrator** | the full console `/console.html` | everything; only the administrator opens it, the others are sent to their own page |
+| **Administrator** | the full console `/console.html` | everything; only the administrator opens it, from the local network, the others are sent to their own page |
 
 The advanced person's health banner is the full console's, written beside it each time the console is generated: it
 appears after the first generation that follows the upgrade.

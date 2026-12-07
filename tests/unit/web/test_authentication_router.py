@@ -86,7 +86,8 @@ def test_signing_in_opens_a_secure_session_and_names_the_person(tmp_path: Path):
     assert location == "/health.html"
     cookie = next(c for c in web.cookies.jar if c.name == SESSION_COOKIE)
     assert cookie.secure
-    page = web.get("/console.html?lang=en").text
+    # Any signed-in person sees their name; the full console is the administrators' on the local network only.
+    page = web.get("/health.html?lang=en").text
     assert "Fabrice Persiaut" in page
     assert 'action="/logout"' in page and 'title="Signed in as Fabrice Persiaut"' in page
 

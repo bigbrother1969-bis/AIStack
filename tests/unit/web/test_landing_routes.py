@@ -53,6 +53,10 @@ def test_each_profile_has_its_page():
 @pytest.mark.parametrize("path", ["/", "/index.html"])
 @pytest.mark.parametrize(("sign", "landing"), EVERYONE)
 def test_the_root_leads_each_profile_to_its_page(tmp_path: Path, port: int, path: str, sign, landing: str):
+    # On the public address an administrator has the advanced profile (ADR-0038 § 7): the simplified console.
+    if sign is signed_in and port == PUBLIC_PORT:
+        landing = "/simple"
+
     reply = as_profile(client(tmp_path, port), sign).get(path)
 
     assert reply.status_code == 302

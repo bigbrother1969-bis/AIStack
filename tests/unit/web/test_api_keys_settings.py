@@ -92,13 +92,15 @@ def test_an_undeclared_name_is_refused(tmp_path: Path):
     assert api_keys.read_store(tmp_path) == {}
 
 
-def test_an_administrator_enters_a_key_from_the_public_address_too(tmp_path: Path):
+def test_an_administrator_cannot_enter_a_key_from_the_public_address(tmp_path: Path):
+    # ADR-0038 § 7: on the public address the administrator has the advanced profile, which acts on nothing.
     web = client(tmp_path, port=8183)
-    assert 'id="api-keys"' in web.get("/settings").text
+    assert 'id="api-keys"' not in web.get("/settings").text
 
-    web.post("/settings/api-keys", data={"csrf": csrf(web), "name": KEY.name, "value": "good-value-1234"})
+    reply = web.post("/settings/api-keys", data={"name": KEY.name, "value": "good-value-1234"})
 
-    assert api_keys.read_store(tmp_path) == {KEY.name: "good-value-1234"}
+    assert reply.status_code == 403
+    assert api_keys.read_store(tmp_path) == {}
 
 
 def test_nobody_signed_out_sees_or_writes_a_key(tmp_path: Path):

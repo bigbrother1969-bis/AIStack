@@ -40,7 +40,15 @@ def client(generated: Path, port: int) -> TestClient:
 
 @pytest.mark.parametrize("port", [PUBLIC_PORT, LAN_PORT])
 def test_a_page_is_served_on_both_listeners(generated: Path, port: int):
-    reply = signed_in(client(generated, port)).get("/console.html")
+    reply = signed_in(client(generated, port)).get("/architecture.html")
+
+    assert reply.status_code == 200
+    assert reply.content == b"<p>architecture fr</p>"
+
+
+def test_the_full_console_is_served_to_an_administrator_on_the_local_network(generated: Path):
+    # ADR-0038 § 7: on the public address an administrator has the advanced profile and is led to /simple.
+    reply = signed_in(client(generated, LAN_PORT)).get("/console.html")
 
     assert reply.status_code == 200
     assert reply.content == b"<p>console fr</p>"
@@ -88,7 +96,7 @@ def test_settings_is_served(generated: Path):
 
 
 def test_head_sends_the_headers_without_a_body(generated: Path):
-    reply = signed_in(client(generated, PUBLIC_PORT)).head("/console.html")
+    reply = signed_in(client(generated, LAN_PORT)).head("/console.html")
 
     assert reply.status_code == 200
     assert reply.content == b""
@@ -96,7 +104,7 @@ def test_head_sends_the_headers_without_a_body(generated: Path):
 
 
 def test_the_headers_respond_sets_are_kept(generated: Path):
-    reply = signed_in(client(generated, PUBLIC_PORT)).get("/console.html")
+    reply = signed_in(client(generated, LAN_PORT)).get("/console.html")
 
     assert reply.headers["cache-control"] == "no-cache"
     assert reply.headers["vary"] == "Cookie"

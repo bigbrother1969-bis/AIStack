@@ -6,11 +6,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from tests.unit.web.test_api_keys_settings import LANGUAGES, LISTENERS
-from tests.unit.web_signed_in import signed_in
-
 from aistack.web import pending
 from aistack.web.app import WebPaths, create_app
+from tests.unit.web.test_api_keys_settings import LANGUAGES, LISTENERS
+from tests.unit.web_signed_in import signed_in
 
 
 def client(tmp_path: Path, port: int = 8186, counts=None) -> TestClient:
@@ -57,9 +56,9 @@ def test_the_lan_cards_carry_their_path_and_the_page_script_draws_the_pastille(t
     assert 'data-pending="/dock/"' in page and "<script" not in page
 
     (tmp_path / "console.html").write_text(page, encoding="utf-8")
-    for port in (8183, 8186):
-        served = signed_in(client(tmp_path, port=port)).get("/console.html").text
-        assert 'fetch("/pending"' in served, port
+    # The full console is the administrators', and an administrator has it on the local network only (ADR-0038 § 7).
+    served = signed_in(client(tmp_path, port=8186)).get("/console.html").text
+    assert 'fetch("/pending"' in served
     assert 'fetch("/pending"' not in client(tmp_path, port=8183).get("/console.html").text
 
 

@@ -18,6 +18,7 @@ from aistack.authentication.sessions import OIDC, Session
 from aistack.i18n import translator_for
 from aistack.web.access import NOT_ALLOWED, access_table, screen_access
 from aistack.web.authentication import Refused, SignInRequired
+from aistack.web.exposure import Listeners
 from tests.unit.authentication_fake import DEFINITION
 
 ADMINS = "aistack_admins"
@@ -40,13 +41,15 @@ class Where:
                 definition=replace(DEFINITION, admin_group=ADMINS, advanced_group=ADVANCEDS), profiles=self.profiles
             ),
             paths=SimpleNamespace(cmdb_probe_targets=self.cmdb, access_owner=self.owner),
+            listeners=Listeners(public_port=8183, lan_port=8186),
         )
 
     def request(self, who: Session | None, path: str = "/security/") -> Request:
         return cast(
             Request,
             SimpleNamespace(
-                scope={"aistack_session": who},
+                # On the LAN listener, where an administrator is one (ADR-0038 § 7).
+                scope={"aistack_session": who, "server": ("testserver", 8186)},
                 app=SimpleNamespace(state=self.state),
                 method="GET",
                 url=SimpleNamespace(path=path, query=""),

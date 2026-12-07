@@ -1,6 +1,13 @@
 title: "Accès par profil — AIStack"
 heading: "Accès par profil"
 intro: "Choisis, pour chaque écran d'AIStack et chaque service de la maison, les profils qui le voient. L'administrateur voit toujours tout."
+rules:
+  heading: "Qui est qui"
+  anonymous: "Anonyme : une personne qui ne s'est pas identifiée."
+  user: "Utilisateur : une personne identifiée qui n'est dans aucun des deux groupes ci-dessous."
+  advanced: "Avancé : une personne identifiée, du groupe aistack_advanced."
+  admin: "Administrateur : une personne identifiée, du groupe aistack_admins, qui se connecte depuis le réseau local, Tailscale ou WireGuard. Connectée par Internet, elle n'a que le profil Avancé."
+  never_more: "Le réseau ne donne jamais plus de droits : il peut seulement en retirer. Il est jugé à chaque page."
 note_screens: "Un écran d'AIStack : décocher une case retire sa carte ET le serveur refuse l'accès. Une case grisée dépasse ce que le code autorise pour cet écran : elle ne peut pas être cochée."
 note_services: "Un service de la maison : décocher une case masque seulement sa carte. Le service reste protégé par ce qui le protège déjà (son tunnel, le reverse proxy, sa propre connexion) : le masquer ici ne le ferme pas."
 stale: "{count} choix enregistré(s) ne correspondent plus à rien (un service retiré, par exemple) : ils seront retirés au prochain enregistrement."

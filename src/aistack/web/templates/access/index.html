@@ -49,6 +49,14 @@
     <div class="status" role="status">{{ status }}</div>
   {% endif %}
 
+  <p class="note"><strong>{{ t('access.rules.heading') }}</strong></p>
+  <ul class="note">
+    <li>{{ t('access.rules.anonymous') }}</li>
+    <li>{{ t('access.rules.user') }}</li>
+    <li>{{ t('access.rules.advanced') }}</li>
+    <li>{{ t('access.rules.admin') }}</li>
+  </ul>
+  <p class="note">{{ t('access.rules.never_more') }}</p>
   <p class="note">{{ t('access.note_screens') }}</p>
   <p class="note">{{ t('access.note_services') }}</p>
   {% if stale %}

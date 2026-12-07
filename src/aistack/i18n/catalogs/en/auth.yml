@@ -24,6 +24,7 @@ forbidden:
   not_advanced: "This screen is for advanced users and AIStack administrators (the aistack_advanced group in Pocket ID). Ask an administrator for access."
   not_allowed: "This screen is not open to your profile. Ask an AIStack administrator (the aistack_admins group in Pocket ID) for access: they set who sees what."
   not_admin: "This action is for AIStack administrators (the aistack_admins group in Pocket ID, or the fallback administrator). Your profile may read, not act."
+  admin_network: "Administration is open only from the local network, Tailscale or WireGuard. Here, on the public address, you have the Advanced profile: you read, you do not act. Open AIStack by its local address to administer."
 profile:
   admin: "Administrator"
   advanced: "Advanced (extended read)"
@@ -49,6 +50,8 @@ settings:
   name: "Name"
   email: "E-mail"
   profile: "Profile"
+  profile_here: "On this address"
+  profile_here_note: "Administrator only from the local network, Tailscale or WireGuard: here, you have the Advanced profile."
   groups: "Groups"
   no_group: "none"
   opened: "Session opened"

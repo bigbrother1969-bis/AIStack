@@ -31,6 +31,7 @@ from urllib.parse import quote, urlsplit
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
+from aistack.access.channel import capped
 from aistack.authentication.definition import (
     DEFAULT_DEFINITION,
     AuthenticationDefinition,
@@ -70,6 +71,8 @@ DEFAULT_NEXT = "/console.html"
 # back here would be circular.
 SIMPLE_CONSOLE_PATH = "/simple"
 LOCAL_SUBJECT = "local-admin"
+# Why an administrator is refused on the public address (ADR-0038 § 7).
+ADMIN_NETWORK = "auth.forbidden.admin_network"
 
 ADMIN = "admin"
 ADVANCED = "advanced"
@@ -146,6 +149,15 @@ def on_public_port(request: Request) -> bool:
     return arrival_port(request) == request.app.state.listeners.public_port
 
 
+def on_lan_port(request: Request) -> bool:
+    """Whether this request reached the LAN listener, the one no reverse-proxy host names (ADR-0012 § 3)."""
+
+    port = arrival_port(request)
+
+    # No port to read: not the local network.
+    return port is not None and port == request.app.state.listeners.lan_port
+
+
 def _listener(request: Request) -> str:
     return PUBLIC_LISTENER if on_public_port(request) else LAN_LISTENER
 
@@ -196,11 +208,26 @@ def resolved_profile(
     return profile_of(session, admin_group, advanced_group)
 
 
-def current_profile(request: Request) -> str | None:
+def identity_profile(request: Request) -> str | None:
+    """The profile the identity gives, whatever the channel: `admin` for a member of the administrators' group."""
+
     authentication = _auth(request)
     definition = authentication.definition
 
-    return resolved_profile(current_session(request), definition.admin_group, authentication.profiles, definition.advanced_group)
+    return resolved_profile(
+        current_session(request), definition.admin_group, authentication.profiles, definition.advanced_group
+    )
+
+
+def current_profile(request: Request) -> str | None:
+    """
+    The profile this request is served with: the identity's, capped by the channel (ADR-0038 § 7).
+
+    Asked at every request, never kept in the session: an administrator who reaches AIStack from the public
+    address is an advanced person on that page.
+    """
+
+    return capped(identity_profile(request), on_lan_port(request))
 
 
 def _landing(authentication: Authentication, identifier: str, requested_next: str) -> str:
@@ -339,7 +366,8 @@ async def require_admin_action(request: Request) -> None:
     if session is None:
         raise SignInRequired(_came_from(request))
     if current_profile(request) != ADMIN:
-        raise Refused("auth.forbidden.not_admin")
+        # An administrator on the public address is told where to go, not that their profile cannot act.
+        raise Refused(ADMIN_NETWORK if identity_profile(request) == ADMIN else "auth.forbidden.not_admin")
 
     form = await request.form()
     token = form.get("csrf")
@@ -640,7 +668,7 @@ _WHERE_LABELS = {
     LAN_LISTENER: "auth.settings.where.lan",
     "": "auth.settings.where.none",
 }
-_PROFILE_LABELS = {ADMIN: "auth.profile.admin", USER: "auth.profile.user"}
+_PROFILE_LABELS = {ADMIN: "auth.profile.admin", ADVANCED: "auth.profile.advanced", USER: "auth.profile.user"}
 
 
 def _when(at: float) -> str:
@@ -668,6 +696,12 @@ def settings_sections(request: Request) -> str:
     sessions = authentication.sessions
     profile = current_profile(request) or USER
     groups = ", ".join(session.groups) or t("auth.settings.no_group")
+    # An administrator reaching AIStack from the public address has the advanced profile there (ADR-0038 § 7).
+    capped_row = (
+        [_row(escape_text(t("auth.settings.profile_here")), escape_text(t("auth.settings.profile_here_note")))]
+        if profile != ADMIN and identity_profile(request) == ADMIN
+        else []
+    )
 
     parts = [
         '<section class="auth-settings">',
@@ -676,6 +710,7 @@ def settings_sections(request: Request) -> str:
         _row(escape_text(t("auth.settings.name")), escape_text(_shown(session, t))),
         _row(escape_text(t("auth.settings.email")), escape_text(session.email or "—")),
         _row(escape_text(t("auth.settings.profile")), escape_text(t(_PROFILE_LABELS[profile]))),
+        *capped_row,
         _row(escape_text(t("auth.settings.groups")), escape_text(groups)),
         _row(
             escape_text(t("auth.settings.opened")),

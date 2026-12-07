@@ -1,6 +1,13 @@
 title: "Access by profile — AIStack"
 heading: "Access by profile"
 intro: "Choose, for each AIStack screen and each service of the house, the profiles that see it. An administrator always sees everything."
+rules:
+  heading: "Who is who"
+  anonymous: "Anonymous: a person who has not signed in."
+  user: "User: a signed-in person who is in neither of the two groups below."
+  advanced: "Advanced: a signed-in person, of the aistack_advanced group."
+  admin: "Administrator: a signed-in person, of the aistack_admins group, connecting from the local network, Tailscale or WireGuard. Connected over the internet, they only have the Advanced profile."
+  never_more: "The network never gives more rights: it can only take some away. It is judged at every page."
 note_screens: "An AIStack screen: unticking a box removes its card AND the server refuses access. A greyed box goes beyond what the code allows for that screen: it cannot be ticked."
 note_services: "A service of the house: unticking a box only hides its card. The service stays protected by what already protects it (its tunnel, the reverse proxy, its own sign-in): hiding it here does not close it."
 stale: "{count} saved choice(s) no longer match anything (a service taken away, for instance): they will be removed at the next save."

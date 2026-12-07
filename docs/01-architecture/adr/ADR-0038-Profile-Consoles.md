@@ -7,14 +7,15 @@ artifact:
   domain: Architecture
   criticality: C2
   confidence: Declared
-  version: 1.0
+  version: 1.1
   status: Proposed
   owner: Architecture
   created: 2026-12-06
-  updated: 2026-12-06
+  updated: 2026-12-07
 
 relations:
   references:
+    - ADR-0012
     - ADR-0013
     - ADR-0014
     - ADR-0033
@@ -28,6 +29,8 @@ relations:
 
 Proposed, 2026-12-06, by the owner. Scope and choices decided the same day
 (`CADRAGE-2026-12-06-ergonomie-profils-consoles-2-7.md`).
+
+Version 1.1, 2026-12-07: § 7, the channel caps the profile, decided by the owner the same day.
 
 ## Context
 
@@ -126,6 +129,36 @@ house. It replaces the catalogue of cards of § 4.
   that cannot be read falls back on what AIStack ships, and never shuts the
   owner out. It replaces `SIGNED_IN_ONLY` on every screen of the catalogue.
 
+### 7. The channel caps the profile
+
+*Added on 2026-12-07 (version 1.1), decided by the owner.*
+
+Who a person is comes from the identity provider (§ 1); where they come from is the port their request reached
+(`ADR-0012` § 3, `aistack.web.exposure`). The two are put together in one place, `current_profile`, which every guard
+already asks: the identity gives the profile, the channel can lower it and never raise it.
+
+| Identity | Public address (internet) | Local network, Tailscale or WireGuard |
+|---|---|---|
+| nobody signed in | anonymous | anonymous |
+| `user` | user | user |
+| `advanced` | advanced | advanced |
+| `admin` | **advanced** | admin |
+
+- **The channel is the port.** A request is "on the local network" when it reached the LAN listener
+  (`service_ports.web_lan`, 8186); every other request is "on the public address". No header is read (`proxy_headers`
+  stays off), so nothing a client sends changes the channel. Which networks may reach the LAN listener (the local
+  network, Tailscale's, the WireGuard tunnel's) is the firewall's rule, the same one that keeps the screens of the
+  local network (`LAN_ONLY`) off the internet (`ADR-0012` § 3).
+- **Asked at every request**, never kept in the session: an administrator who leaves the local network is an advanced
+  person on the next page, and a cookie replayed from outside opens nothing more than an advanced person's.
+- **What an administrator does not have on the public address**: every `ADMIN_ACTION`, the full console, the access
+  page and the administrators' sections of Settings. What `advanced` reads stays readable. A refusal says why and where
+  to go (`auth.forbidden.admin_network`), and *My profile* says it too.
+- **The fallback administrator** is already a local-network account (`ADR-0014` § 4): nothing changes for it.
+- **Signing in on the local address** needs that address among the callbacks of the AIStack client at the provider
+  (`lan_base_url`, `ADR-0013`): the address `instance_config.yml` gives the LAN listener (`lan_hostname`,
+  `service_ports.web_lan`).
+
 ## Consequences
 
 - A profile that no code knows is treated as `user` by every guard that asks
@@ -135,6 +168,9 @@ house. It replaces the catalogue of cards of § 4.
 - The simplified console stays the landing page of `user` and of anyone with
   no session; the others land on their own homepage, and a page asked for
   before signing in is always honoured.
+- An administrator working through the public address is an advanced person there: to administer, they open
+  AIStack by its local address. The fallback administrator signs in at `/login/local` on that address, whatever
+  the provider does.
 
 ## Implementation state
 
@@ -148,6 +184,8 @@ house. It replaces the catalogue of cards of § 4.
 | B5 — the three consoles: the light one for users, the simplified console enriched with the read-and-diagnose cards for `advanced`, the full one for administrators (kept) | done — 2026-12-06 |
 | B6 — the landing by profile, at the root and after signing in; the full console page | done — 2026-12-06 |
 | B7 — the manuals and the release notes of 2.7 | done — 2026-12-06 |
+| B8 — the channel caps the profile (§ 7): `aistack.access.channel`, `current_profile`, the refusal, the texts of the access page | done — 2026-12-07 |
+| B9 — the manuals (fr, en), the README and the release notes of the version that carries § 7 | planned |
 
 ## Open Points
 
@@ -159,3 +197,8 @@ house. It replaces the catalogue of cards of § 4.
 - Whether the full console page stays open to any signed-in person or becomes
   administrators-only is to be checked against the reverse proxy's bookmarks
   before B6.
+- The peer's address is not checked (§ 7): the LAN listener is protected by its port and by the firewall, as the
+  screens of the local network are. A second condition (the address of the peer is a private one, Tailscale's or
+  WireGuard's) is possible; it would be decided with a review of the firewall.
+- Whether `aistack.persiaut-family.fr` is reachable from the internet at all (the tunnel answered 403 for it on
+  2026-11-01) is not decided here; § 7 holds either way.

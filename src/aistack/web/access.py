@@ -22,6 +22,7 @@ import yaml
 from fastapi import Depends, Request
 
 from aistack.access import (
+    ADMIN,
     ANONYMOUS,
     SCREENS,
     Entry,
@@ -32,11 +33,13 @@ from aistack.access import (
 )
 from aistack.architecture.yaml.cmdb_targets_store import load_cmdb_probe_targets_yaml
 from aistack.web.authentication import (
+    ADMIN_NETWORK,
     Refused,
     SignInRequired,
     _came_from,
     current_profile,
     current_session,
+    identity_profile,
 )
 
 NOT_ALLOWED = "auth.forbidden.not_allowed"
@@ -97,6 +100,10 @@ def screen_access(entry_id: str) -> Any:
 
         if session is None:
             raise SignInRequired(_came_from(request))
+
+        # An administrator on the public address is an advanced person there (ADR-0038 § 7): say where to go.
+        if identity_profile(request) == ADMIN:
+            raise Refused(ADMIN_NETWORK)
 
         raise Refused(NOT_ALLOWED)
 

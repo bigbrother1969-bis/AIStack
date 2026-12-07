@@ -22,6 +22,7 @@ reason:
   unhealthy: "contrôle de santé en échec"
   stale_network: "réseau périmé (le conteneur qui le porte a redémarré après lui)"
   probe_failed: "sonde déclarée sans réponse"
+  left_behind: "arrêté alors que sa politique de redémarrage veut qu'il tourne"
   dragged: "entraîné par le réseau d'un conteneur relancé"
 event:
   restarted: "relancé"

@@ -1,19 +1,19 @@
 from __future__ import annotations
 
-from aistack.config import configured
-
 import signal
 import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from aistack.config import configured
 from aistack.restart_watch import guard, journal
 from aistack.restart_watch.act import Outcome, failed_probes, restart_in_order
 from aistack.restart_watch.definition import RestartWatchDefinition
-from aistack.restart_watch.detect import find_stuck
+from aistack.restart_watch.detect import LEFT_BEHIND_GRACE_SECONDS, find_stuck
 from aistack.restart_watch.facts import ContainerFacts, read_facts
 from aistack.restart_watch.load import load_restart_watch_yaml
 from aistack.restart_watch.order import plan_restart
@@ -29,14 +29,16 @@ USAGE = (
     "[--definition PATH] [--once] [--dry-run] [--ignore-window]\n"
     "\n"
     "  After a start, finds the containers that came up stuck (unhealthy,\n"
-    "  sharing the network of a provider restarted after them, or failing\n"
-    "  a probe you declared) and restarts them in the order their\n"
+    "  sharing the network of a provider restarted after them, failing a\n"
+    "  probe you declared, or stopped though their restart policy says\n"
+    "  they should run) and restarts them in the order their\n"
     "  dependencies need (ADR-0025).\n"
     "\n"
     "  --once           run a single cycle and exit.\n"
     "  --dry-run        say what would be restarted, restart nothing.\n"
     "  --ignore-window  act even when the window after the start is over —\n"
-    "                   for a manual check on a host that has been up a while.\n"
+    "                   for a manual check on a host that has been up a while\n"
+    "                   (every stopped container with such a policy counts).\n"
     "  --definition     path to the declaration (default: the shipped one,\n"
     "                   or the one in the configuration directory).\n"
 )
@@ -120,7 +122,11 @@ def run_cycle(
         journal.append(generated, entry)
         written.append(entry)
 
-    stuck = {item.name: item for item in find_stuck(facts, failed, definition.never)}
+    # A stopped container is left behind when it stopped no later than the
+    # grace after the watch began; a manual run (--ignore-window) judges them all.
+    reference = now if ignore_window else watch.started
+    left_before = datetime.fromtimestamp(reference + LEFT_BEHIND_GRACE_SECONDS, timezone.utc)
+    stuck = {item.name: item for item in find_stuck(facts, failed, definition.never, left_before)}
     watch.seen = {name: watch.seen.get(name, 0) + 1 for name in stuck}
     watch.told_outside &= set(stuck)
     confirmed = sorted(name for name, count in watch.seen.items() if count >= definition.confirm_cycles)

@@ -2,12 +2,14 @@ from __future__ import annotations
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 from aistack.restart_watch.facts import ContainerFacts
 
 UNHEALTHY = "unhealthy"
 STALE_NETWORK = "stale_network"
 PROBE_FAILED = "probe_failed"
+LEFT_BEHIND = "left_behind"
 
 # A provider that started within this many seconds of its dependent is the
 # same boot, not a restart after it.
@@ -16,10 +18,20 @@ STALE_MARGIN_SECONDS = 2.0
 # The watch never restarts itself: it would end the very process acting.
 ALWAYS_LEFT_ALONE = frozenset({"aistack-restart-watch"})
 
+# A stopped container was left behind by a start when it stopped no later
+# than this long after the watch began: it was down when Docker came up, or
+# its start failed with the others. One that stops later is the owner's
+# `docker stop` or its own exit.
+LEFT_BEHIND_GRACE_SECONDS = 300.0
+
+# The restart policies that say "this one should run". `no` is a container
+# started on demand; `on-failure` says nothing about a clean exit.
+SHOULD_RUN_POLICIES = frozenset({"always", "unless-stopped"})
+
 
 @dataclass(frozen=True)
 class Stuck:
-    """A running container judged stuck, and why (one or more reasons)."""
+    """A container judged stuck, and why (one or more reasons)."""
 
     name: str
     reasons: tuple[str, ...]
@@ -29,9 +41,10 @@ def find_stuck(
     facts: Sequence[ContainerFacts],
     failed_probes: Collection[str] = (),
     never: Collection[str] = (),
+    left_before: datetime | None = None,
 ) -> tuple[Stuck, ...]:
     """
-    The running containers that are stuck, by three signs (ADR-0025 § 2).
+    The containers that are stuck, by four signs (ADR-0025 § 2 and § 7).
 
     - `unhealthy`: its own healthcheck says so. Docker only says it after
       the start period, so a container still starting is never named.
@@ -40,9 +53,11 @@ def find_stuck(
       longer exists, and nothing in its own state shows it.
     - `probe_failed`: the owner declared a probe for it (it has no
       healthcheck) and the probe got no answer.
-
-    A stopped container is never named: stopping it may be the owner's
-    wish, and the restart policy already covers a crash.
+    - `left_behind`: it is stopped, its restart policy says it should run
+      (`always`, `unless-stopped`), and it stopped no later than
+      `left_before` — the moment the watch began plus a short grace. One
+      that stops while the watch runs is the owner's wish or the restart
+      policy's business. `left_before=None` judges no stopped container.
     """
 
     by_name = {item.name: item for item in facts}
@@ -50,7 +65,13 @@ def find_stuck(
     stuck: list[Stuck] = []
 
     for item in facts:
-        if item.name in skipped or not item.running:
+        if item.name in skipped:
+            continue
+
+        if not item.running:
+            if _left_behind(item, left_before):
+                stuck.append(Stuck(item.name, (LEFT_BEHIND,)))
+
             continue
 
         reasons: list[str] = []
@@ -76,3 +97,15 @@ def find_stuck(
             stuck.append(Stuck(item.name, tuple(reasons)))
 
     return tuple(sorted(stuck, key=lambda item: item.name))
+
+
+def _left_behind(item: ContainerFacts, left_before: datetime | None) -> bool:
+    """Stopped (`exited`, with an end date), its policy says it should run, and it stopped by `left_before`."""
+
+    return (
+        left_before is not None
+        and item.status == "exited"
+        and item.restart_policy in SHOULD_RUN_POLICIES
+        and item.finished_at is not None
+        and item.finished_at <= left_before
+    )

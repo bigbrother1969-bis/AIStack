@@ -27,7 +27,10 @@ class ContainerFacts:
     `network_provider` is the name of the container whose network this one
     shares (`network_mode: container:<id>`), resolved by `read_facts`;
     `depends_on` holds the *container* names of its Compose dependencies.
-    `health` is `None` when the image declares no healthcheck.
+    `health` is `None` when the image declares no healthcheck. `status` is
+    Docker's own word (`running`, `exited`, ...), `finished_at` when it last
+    stopped, and `restart_policy` what its Compose file asks of Docker
+    (`no`, `always`, `unless-stopped`, `on-failure`); empty means unknown.
     """
 
     name: str
@@ -38,6 +41,9 @@ class ContainerFacts:
     has_healthcheck: bool
     network_provider: str | None = None
     depends_on: tuple[str, ...] = ()
+    status: str = ""
+    finished_at: datetime | None = None
+    restart_policy: str = ""
 
 
 def run_docker(arguments: Sequence[str]) -> "subprocess.CompletedProcess[str]":
@@ -129,6 +135,9 @@ def parse_inspect(documents: Sequence[dict[str, Any]]) -> tuple[ContainerFacts, 
                 has_healthcheck=bool(test) and list(test) != ["NONE"],
                 network_provider=provider,
                 depends_on=depends,
+                status=str(state.get("Status") or ""),
+                finished_at=parse_time(state.get("FinishedAt")),
+                restart_policy=str(((doc.get("HostConfig") or {}).get("RestartPolicy") or {}).get("Name") or ""),
             )
         )
 

@@ -14,9 +14,12 @@ max_attempts_per_hour: 2
 # up on the rest of the plan.
 wait_seconds: 180
 
-# Containers never touched, whatever they look like — a container you
-# keep stopped on purpose is never started (the watch only restarts what
-# runs), but one you do not want restarted belongs here.
+# Containers never touched, whatever they look like. A stopped container
+# is restarted only when its Docker restart policy says it should run
+# (`always`, `unless-stopped`) and it was down when the watch began; one you
+# start on demand has `restart: "no"` and is never started. A container you
+# keep stopped on purpose despite such a policy belongs here (or give it
+# `docker update --restart=no <name>`).
 never: []
 
 # The order is read from Docker (the network a container shares, the

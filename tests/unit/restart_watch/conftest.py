@@ -20,6 +20,9 @@ def container(
     has_healthcheck: bool | None = None,
     provider: str | None = None,
     depends_on: tuple[str, ...] = (),
+    status: str = "",
+    finished: float | None = None,
+    policy: str = "",
 ) -> ContainerFacts:
     return ContainerFacts(
         name=name,
@@ -30,4 +33,7 @@ def container(
         has_healthcheck=health is not None if has_healthcheck is None else has_healthcheck,
         network_provider=provider,
         depends_on=depends_on,
+        status=status or ("running" if running else "exited"),
+        finished_at=at(finished) if finished is not None else None,
+        restart_policy=policy,
     )

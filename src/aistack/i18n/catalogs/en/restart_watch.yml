@@ -22,6 +22,7 @@ reason:
   unhealthy: "healthcheck failing"
   stale_network: "stale network (the container carrying it restarted after it)"
   probe_failed: "declared probe got no answer"
+  left_behind: "stopped though its restart policy says it should run"
   dragged: "dragged along by the network of a restarted container"
 event:
   restarted: "restarted"

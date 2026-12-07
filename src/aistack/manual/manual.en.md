@@ -786,6 +786,14 @@ touched, nor one you stop while the watch is running. To keep an
 `unless-stopped` container stopped, give it `docker update --restart=no
 <name>` or put it under `never`.
 
+An `apt` that installed, upgraded or removed packages can also stop
+containers with nothing restarting. The watch then reads the apt run in the
+host collector's records (the machine of `hosts.yml` that carries this
+host's name) and reopens its 30-minute window: it restarts, the same way,
+the containers stopped during the apt or within 5 minutes after it. The
+collector passes every 15 minutes: allow up to a quarter of an hour before
+it opens.
+
 Safeguards: the watch acts only for 30 minutes after it starts (which
 follows Docker's start), only on a container seen stuck two passes in a
 row, at most twice an hour per container. It restarts one container after

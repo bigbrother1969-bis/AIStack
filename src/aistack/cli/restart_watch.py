@@ -12,6 +12,7 @@ from typing import Any
 from aistack.config import configured
 from aistack.restart_watch import guard, journal
 from aistack.restart_watch.act import Outcome, failed_probes, restart_in_order
+from aistack.restart_watch.apt import AptReader, AptRun, reach, traced_directory
 from aistack.restart_watch.definition import RestartWatchDefinition
 from aistack.restart_watch.detect import LEFT_BEHIND_GRACE_SECONDS, find_stuck
 from aistack.restart_watch.facts import ContainerFacts, read_facts
@@ -56,6 +57,10 @@ class Watch:
     seen: dict[str, int] = field(default_factory=dict)
     told_outside: set[str] = field(default_factory=set)
     attempts: guard.Attempts = field(default_factory=dict)
+    # The newest apt run seen after the watch began, and when the watch saw it:
+    # the window it reopens lasts `window_minutes` from then (ADR-0025 § 8).
+    apt: AptRun | None = None
+    apt_seen_at: float = 0.0
 
 
 def parse(argv: list[str]) -> tuple[Path, bool, bool, bool]:
@@ -94,6 +99,21 @@ def window_open(watch: Watch, definition: RestartWatchDefinition, now: float, ig
     return ignore or now < watch.started + definition.window_minutes * 60
 
 
+def apt_window_open(watch: Watch, definition: RestartWatchDefinition, now: float) -> bool:
+    """An apt run seen after the start reopens the window for `window_minutes` from the moment it was seen."""
+
+    return watch.apt is not None and now < watch.apt_seen_at + definition.window_minutes * 60
+
+
+def follow_apt(watch: Watch, runs: tuple[AptRun, ...], now: float) -> None:
+    """Take the newest run that began after the watch did; one before it is a start's business."""
+
+    for run in runs:
+        if run.started.timestamp() > watch.started and (watch.apt is None or run.started > watch.apt.started):
+            watch.apt = run
+            watch.apt_seen_at = now
+
+
 def run_cycle(
     watch: Watch,
     definition: RestartWatchDefinition,
@@ -104,6 +124,7 @@ def run_cycle(
     generated: Path,
     dry_run: bool,
     ignore_window: bool,
+    apt_runs: tuple[AptRun, ...] = (),
     restart: Callable[..., tuple[Outcome, ...]] = restart_in_order,
     tell: Callable[[str, str], None] = lambda title, body: None,
 ) -> list[journal.Entry]:
@@ -122,15 +143,22 @@ def run_cycle(
         journal.append(generated, entry)
         written.append(entry)
 
+    follow_apt(watch, apt_runs, now)
+    boot_open = window_open(watch, definition, now, ignore_window)
+    apt_open = apt_window_open(watch, definition, now)
+
     # A stopped container is left behind when it stopped no later than the
-    # grace after the watch began; a manual run (--ignore-window) judges them all.
+    # grace after the watch began (while that window is open; a manual run,
+    # --ignore-window, judges them all), or while an apt run was going on
+    # (while the window it reopened is open). Outside both, none is judged.
     reference = now if ignore_window else watch.started
-    left_before = datetime.fromtimestamp(reference + LEFT_BEHIND_GRACE_SECONDS, timezone.utc)
-    stuck = {item.name: item for item in find_stuck(facts, failed, definition.never, left_before)}
+    left_before = datetime.fromtimestamp(reference + LEFT_BEHIND_GRACE_SECONDS, timezone.utc) if boot_open else None
+    left_between = reach(watch.apt) if apt_open and watch.apt is not None else None
+    stuck = {item.name: item for item in find_stuck(facts, failed, definition.never, left_before, left_between)}
     watch.seen = {name: watch.seen.get(name, 0) + 1 for name in stuck}
     watch.told_outside &= set(stuck)
     confirmed = sorted(name for name, count in watch.seen.items() if count >= definition.confirm_cycles)
-    inside = window_open(watch, definition, now, ignore_window)
+    inside = boot_open or apt_open
 
     if confirmed and not inside:
         for name in confirmed:
@@ -194,6 +222,11 @@ def run_cycle(
             "window_minutes": definition.window_minutes,
             "started_at": watch.started,
             "dry_run": dry_run,
+            "apt": {
+                "window_open": apt_open,
+                "started": watch.apt.started.isoformat() if watch.apt is not None else None,
+                "ended": watch.apt.ended.isoformat() if watch.apt is not None else None,
+            },
             "stuck": [
                 {"name": item.name, "reasons": list(item.reasons), "seen": watch.seen.get(item.name, 0)}
                 for item in stuck.values()
@@ -230,6 +263,8 @@ def main(argv: list[str] | None = None) -> None:
 
     watch = Watch(started=time.time(), attempts=guard.read_attempts(GENERATED))
     tell = _gotify_tell()
+    directory = traced_directory(GENERATED)
+    apt = AptReader(directory)
 
     def handle_sigterm(signum: int, frame: Any) -> None:
         raise _Stop()
@@ -242,17 +277,28 @@ def main(argv: list[str] | None = None) -> None:
         f"{' (ignored)' if ignore_window else ''}, dry-run={dry_run}",
         flush=True,
     )
+    print(
+        f"restart-watch: apt runs read from {directory}"
+        if directory is not None
+        else "restart-watch: no traced host carries this machine's name in hosts.yml, apt runs are not followed",
+        flush=True,
+    )
 
     try:
         while True:
             try:
                 facts = read_facts()
                 failed = failed_probes(_probes_of(definition, facts))
+                before = watch.apt
                 entries = run_cycle(
                     watch, definition, facts, failed,
                     now=time.time(), generated=GENERATED,
                     dry_run=dry_run, ignore_window=ignore_window, tell=tell,
+                    apt_runs=apt.runs(),
                 )
+
+                if watch.apt is not before and watch.apt is not None:
+                    print(f"restart-watch: apt run of {watch.apt.started.isoformat()} seen, window reopened", flush=True)
 
                 for line in journal.describe(entries):
                     print(line, flush=True)

@@ -42,9 +42,10 @@ def find_stuck(
     failed_probes: Collection[str] = (),
     never: Collection[str] = (),
     left_before: datetime | None = None,
+    left_between: tuple[datetime, datetime] | None = None,
 ) -> tuple[Stuck, ...]:
     """
-    The containers that are stuck, by four signs (ADR-0025 § 2 and § 7).
+    The containers that are stuck, by four signs (ADR-0025 § 2, § 7 and § 8).
 
     - `unhealthy`: its own healthcheck says so. Docker only says it after
       the start period, so a container still starting is never named.
@@ -58,6 +59,8 @@ def find_stuck(
       `left_before` — the moment the watch began plus a short grace. One
       that stops while the watch runs is the owner's wish or the restart
       policy's business. `left_before=None` judges no stopped container.
+      `left_between` is the other reach, after an apt run: a container that
+      stopped between its two moments (ADR-0025 § 8).
     """
 
     by_name = {item.name: item for item in facts}
@@ -69,7 +72,7 @@ def find_stuck(
             continue
 
         if not item.running:
-            if _left_behind(item, left_before):
+            if _left_behind(item, left_before, left_between):
                 stuck.append(Stuck(item.name, (LEFT_BEHIND,)))
 
             continue
@@ -99,13 +102,19 @@ def find_stuck(
     return tuple(sorted(stuck, key=lambda item: item.name))
 
 
-def _left_behind(item: ContainerFacts, left_before: datetime | None) -> bool:
-    """Stopped (`exited`, with an end date), its policy says it should run, and it stopped by `left_before`."""
+def _left_behind(
+    item: ContainerFacts,
+    left_before: datetime | None,
+    left_between: tuple[datetime, datetime] | None = None,
+) -> bool:
+    """Stopped (`exited`, with an end date), its policy says it should run, and it stopped in one of the two reaches."""
 
-    return (
-        left_before is not None
-        and item.status == "exited"
-        and item.restart_policy in SHOULD_RUN_POLICIES
-        and item.finished_at is not None
-        and item.finished_at <= left_before
-    )
+    finished = item.finished_at
+
+    if item.status != "exited" or item.restart_policy not in SHOULD_RUN_POLICIES or finished is None:
+        return False
+
+    if left_before is not None and finished <= left_before:
+        return True
+
+    return left_between is not None and left_between[0] <= finished <= left_between[1]

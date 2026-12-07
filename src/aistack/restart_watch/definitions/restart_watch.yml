@@ -4,7 +4,8 @@
 # The watch acts only during `window_minutes` after it starts (it starts
 # with Docker), only on a container found stuck `confirm_cycles` polls in
 # a row, and at most `max_attempts_per_hour` times per container. Outside
-# the window it only writes down what it sees.
+# the window it only writes down what it sees. An `apt` run that changed
+# packages reopens the window for the same time (ADR-0025 § 8).
 
 window_minutes: 30
 poll_seconds: 30

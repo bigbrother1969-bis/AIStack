@@ -7,7 +7,7 @@ artifact:
   domain: Architecture
   criticality: C2
   confidence: Declared
-  version: 1.2
+  version: 1.3
   status: Accepted
   owner: Architecture
   created: 2026-11-15
@@ -30,7 +30,8 @@ Accepted, 2026-11-15, by the owner, the day of the proposal
 containers stuck.
 
 Amended 2026-12-07, by the owner: § 7 adds a fourth sign, the container
-left behind (stopped though its restart policy says it should run).
+left behind (stopped though its restart policy says it should run); § 8
+reopens the window after an `apt` run.
 
 ## Context
 
@@ -174,6 +175,42 @@ started by the watch after it, which Docker alone would not do. The owner
 keeps such a container stopped with `docker update --restart=no <name>` or
 lists it under `never`.
 
+### 8. The window reopens after an apt run
+
+Decided by the owner, 2026-12-07, the same day as § 7. § 7 serves a start
+of Docker or of the machine. An `apt upgrade` can also stop containers with
+no start at all (a driver or a library replaced under them): the window is
+long over and the watch does nothing.
+
+The watch reads the apt runs of its own machine from the records of the
+host collector (`ADR-0020`: `hosts/<host>/events.jsonl`, the host of
+`hosts.yml` that carries the machine's name). A run that installed,
+upgraded, removed or downgraded packages (`apt update` touches none) and
+that began after the watch started reopens the window for `window_minutes`
+from the moment the watch sees it — the collector passes every 15 minutes,
+so up to a quarter of an hour after the run. In that window:
+
+- a stopped container whose restart policy is `always` or `unless-stopped`
+  is left behind when it stopped between one minute before the run began
+  and five minutes after it ended. One that stopped earlier (the owner's
+  `docker stop` of last week) or later is left alone;
+- the other signs are judged as in any window;
+- the rest is § 3 to § 6: the order, the confirmation, the limits, the
+  journal, Gotify.
+
+A run that began before the watch started is a start's business (§ 7): the
+restart of the Docker daemon that an upgrade may cause stops the watch too,
+and its start opens the window. Outside every window, no stopped container
+is judged: § 7's sign needs the window of the start or of an apt run.
+
+Known limits. The window opens up to 15 minutes after the run. A machine
+whose name no traced host carries is not followed, and the watch says so on
+its first line. A container the owner stops by hand during an apt run, or in
+the five minutes after, is started again: `docker update --restart=no
+<name>` or `never` keeps it stopped. Not yet measured on a real run: how
+close to the run's end the containers stop; the five minutes are a margin
+to be checked against the first one.
+
 ## Consequences
 
 - One more service (`restart-watch`, container `aistack-restart-watch`),
@@ -206,6 +243,7 @@ service `restart-watch` of `docker-compose.yml`, the systemd unit
 | § 5 Limits (two polls in a row, two attempts per hour, never itself) | done — 2026-11-18 |
 | § 6 What is recorded and who is told (journal trimmed to 500 lines, the console card *Relance au démarrage*, Gotify urgent on failure) | done — 2026-11-18 |
 | § 7 A fourth sign: the container left behind (stopped, policy `always` or `unless-stopped`, down when the watch began) | done — 2026-12-07 |
+| § 8 The window reopens after an apt run (read from the host collector's records) | done — 2026-12-07 |
 
 **What a real run has shown.** On 2026-11-16, on throwaway containers on the
 reference host: detection, order, restart and wait for the return, for

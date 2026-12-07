@@ -824,6 +824,14 @@ pendant que la surveillance tourne. Pour garder arrêté un conteneur
 `unless-stopped`, passe-le en `docker update --restart=no <nom>` ou
 mets-le dans `never`.
 
+Un `apt` qui a installé, mis à jour ou retiré des paquets peut aussi arrêter
+des conteneurs sans que rien ne redémarre. La surveillance lit alors le
+passage d'apt dans les relevés du collecteur d'hôte (la machine de
+`hosts.yml` qui porte le nom de cet hôte) et rouvre sa fenêtre de 30
+minutes : elle relance, de la même façon, les conteneurs arrêtés pendant
+l'apt ou dans les 5 minutes qui suivent. Le collecteur passe toutes les 15
+minutes : compte jusqu'à un quart d'heure avant l'ouverture.
+
 Garde-fous : la surveillance n'agit que pendant 30 minutes après son
 propre démarrage (qui suit celui de Docker), seulement sur un conteneur vu
 bloqué deux passages de suite, au plus deux fois par heure et par

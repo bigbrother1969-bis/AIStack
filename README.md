@@ -9,7 +9,7 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 24
+  version: 25
   created: 2026-07-04
   updated: 2026-12-07
 ---
@@ -467,7 +467,9 @@ AIStack transforms observations into sustainable knowledge assets.
   (`ADR-0025` § 7): a fourth sign, the container *left behind* — stopped, though its
   restart policy (`always`, `unless-stopped`) says it should run, and stopped when
   the watch began (an `apt upgrade` that stopped containers, a start that failed
-  with the others). One started on demand (`restart: "no"`) is never touched.
+  with the others). One started on demand (`restart: "no"`) is never touched. The
+  window also reopens, for 30 minutes, after an `apt` run that changed packages
+  (`ADR-0025` § 8), read from the host collector's records.
 - **New arrivals — as of 2.0.0** — the vigil says, once, a container that no service
   declares (seen on two passes in a row), and the *Nouveautés* screen proposes it
   with a prefilled name, category and description and one click that declares it; a

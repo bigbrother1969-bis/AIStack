@@ -420,6 +420,14 @@ write is not knowledge and no person's choice triggers it:
   that hold secrets — never their content. Rewritten whole at every pass,
   no knowledge of a person, no copy of AIStack on the host to go through,
   and `ADR-0028` reads it. Same nature as the firewall snapshot.
+- *The tunnel snapshot* (`tunnel_snapshot`), added on 2026-12-23 on the owner's
+  decision ("go X1", after the proposal that named this exemption), as a host
+  service beside the host hygiene: it writes, every ten minutes, a dated file of
+  the **kinds** of answer the Cloudflare tunnel gives, name by name (an
+  application, a 403, a 404), never where a name is sent, the identifier of the
+  tunnel or its credentials. Rewritten whole at every pass, no knowledge of a
+  person, no copy of AIStack on the host to go through, and the exposure page of
+  `ADR-0038` reads it. Same nature as the host hygiene.
 - *The host logs* (`host_logs`), added on 2026-11-20 on the owner's decision
   ("go T3c", after the proposal that named this exemption), as a third
   service beside the firewall snapshot and the host hygiene: a host service

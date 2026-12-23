@@ -1,0 +1,40 @@
+# AIStack — what the Cloudflare tunnel of this host lets in (ADR-0038 § 7, X1)
+#
+# Reads the ingress rules of /etc/cloudflared/config.yml and writes the names
+# and what each one does (app, 403, 404) — never where a name is sent, never
+# the tunnel identifier or the credentials. Root, because that folder is not
+# readable from the container that assesses the host; writes nowhere but its
+# output.
+#
+# Install (as root), once per host: `tunnel-snapshot-hote.sh --appliquer`, or by hand:
+#
+#   install -m 0755 src/aistack/tunnel_snapshot.py /usr/local/sbin/aistack-tunnel-snapshot
+#   cp aistack-tunnel-snapshot.service aistack-tunnel-snapshot.timer /etc/systemd/system/
+#   mkdir -p /etc/systemd/system/aistack-tunnel-snapshot.service.d
+#   # host.conf there: OUTPUT, and the same OUTPUT as ReadWritePaths (below)
+#   systemctl daemon-reload && systemctl enable --now aistack-tunnel-snapshot.timer
+#
+# What it did: journalctl -u aistack-tunnel-snapshot -n 5
+
+[Unit]
+Description=AIStack tunnel snapshot (reads the Cloudflare ingress rules, never changes them)
+
+[Service]
+Type=oneshot
+# Set per host in aistack-tunnel-snapshot.service.d/host.conf — the output
+# twice, since ReadWritePaths= does not expand variables:
+#   [Service]
+#   Environment=OUTPUT=/srv/aistack/AIStack/reports/generated/security-host
+#   ReadWritePaths=/srv/aistack/AIStack/reports/generated/security-host
+Environment=OUTPUT=
+ExecStart=/usr/local/sbin/aistack-tunnel-snapshot --output ${OUTPUT}
+Nice=10
+IOSchedulingClass=idle
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+# Reading /etc/cloudflared needs CAP_DAC_READ_SEARCH; writing the file as its
+# directory's owner needs CAP_CHOWN and CAP_FOWNER. Nothing else.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_CHOWN CAP_FOWNER
+TimeoutStartSec=1min

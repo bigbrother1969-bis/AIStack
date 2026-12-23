@@ -117,6 +117,59 @@ accueils et les consoles se fabriquent à partir de ce tableau.
 - Le choix est gardé dans `access_owner.yml`, avec son historique, une copie `.avant-` à chaque changement et le journal
   des modifications.
 
+## Exposition des services
+
+La page `/access/exposure` (Paramètres, *Accès par profil*, lien *Choisir ce qui est joignable depuis Internet*) compare
+ce que le tunnel Cloudflare laisse passer depuis Internet à ce que tu veux. Elle s'ouvre depuis le réseau local, Tailscale
+ou WireGuard, comme toute page d'administrateur ; sur l'adresse publique, un administrateur est avancé et ne fait que lire.
+
+Le tunnel est la seule vérité : un nom qu'aucune règle ne cite tombe sur la règle finale (404) et n'est pas joignable.
+**Un nouveau conteneur est donc privé tant que tu n'as rien fait.**
+
+- **Le relevé.** Un petit service sur la machine du tunnel écrit toutes les dix minutes les noms que le tunnel connaît et
+  ce que chacun fait (application, refus). Il n'écrit ni la destination d'un nom, ni l'identifiant du tunnel, ni ses
+  identifiants. Un relevé de plus de 30 minutes n'est pas utilisé : rien n'est jugé et aucun script n'est proposé.
+- **Choisir.** Pour chaque service : sa protection (*Aucune*, *Connexion propre*, *Public par conception*) et la case
+  *Sur Internet*. Un service n'est voulu sur Internet que s'il est demandé **et** protégé ; une demande sans protection est
+  refusée et dite. *Enregistrer* écrit `exposure_owner.yml` (une copie `.avant-exposition-` du fichier précédent et le
+  journal des modifications) mais **ne change pas le tunnel**.
+- **Noms hors catalogue.** Les noms que le tunnel connaît et qu'aucun service ne porte (l'accueil, un site d'une autre pile,
+  des restes) sont listés à part. Tant qu'un nom n'est pas classé, il est *non géré* : montré, jamais jugé, jamais touché
+  par le script. Les jokers (`*.exemple.org`) sont listés mais ni classés ni modifiés ; le nom nu d'un domaine (la page
+  d'accueil) n'est jamais fermé par le script.
+- **Les écarts.** *Joignable depuis Internet sans l'avoir voulu* ; *voulu sur Internet mais fermé* ; *demandé sur Internet
+  mais sans protection* ; *un chemin d'administration répond depuis Internet* (les chemins se déclarent à la main dans
+  `admin_paths` de `exposure_owner.yml`).
+- **Le script du tunnel.** *Télécharger le script du tunnel* donne `exposition-appliquer.sh`, à copier sur la machine du
+  tunnel :
+
+```bash
+sudo bash exposition-appliquer.sh              # simulation : montre le changement, ne touche à rien
+sudo bash exposition-appliquer.sh --appliquer  # applique (mot de confirmation : EXPOSER)
+sudo bash exposition-appliquer.sh --annuler    # remet la dernière copie
+bash exposition-appliquer.sh --verifier        # sonde chaque nom depuis Internet (DNS public)
+```
+
+  Il garde une copie datée de la configuration, la valide (`cloudflared tunnel ingress validate`), redémarre le tunnel et
+  revient seul en arrière si quelque chose échoue. Fermer un nom transforme sa règle principale en `http_status:403` et
+  garde l'ancienne destination en commentaire ; le rouvrir la restaure. Les règles de chemin, les jokers et les noms non
+  gérés restent tels quels. AIStack n'écrit jamais sur l'hôte.
+- **Dans le Cockpit Santé.** Le domaine *Exposition* (poids 25) compte un constat par écart. Sans relevé récent ou avec un
+  fichier illisible, il est « non instrumenté » et dit pourquoi, jamais « rien à signaler ».
+
+Le relevé du tunnel s'installe une fois, en root, sur la machine du tunnel :
+
+```bash
+sudo install -m 0755 src/aistack/tunnel_snapshot.py /usr/local/sbin/aistack-tunnel-snapshot
+sudo cp deploy/tunnel-snapshot/aistack-tunnel-snapshot.service deploy/tunnel-snapshot/aistack-tunnel-snapshot.timer /etc/systemd/system/
+sudo install -d -o <propriétaire> -g <groupe> <données>/security-host   # le compte avec lequel AIStack lit ses données
+sudo mkdir -p /etc/systemd/system/aistack-tunnel-snapshot.service.d
+# host.conf : [Service], Environment=OUTPUT=<données>/security-host et ReadWritePaths=<le même>
+sudo systemctl daemon-reload && sudo systemctl enable --now aistack-tunnel-snapshot.timer
+```
+
+Ce qu'il a fait : `journalctl -u aistack-tunnel-snapshot -n 5`.
+
 ## Paramètres
 
 Ouverts depuis le bouton **Paramètres** en haut de chaque page.

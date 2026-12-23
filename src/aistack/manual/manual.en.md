@@ -113,6 +113,58 @@ consoles are made from this table.
 - The choice is kept in `access_owner.yml`, with its history, a `.avant-` copy at each change and the journal of the
   changes.
 
+## Service exposure
+
+The page `/access/exposure` (Settings, *Access by profile*, link *Choose what is reachable from the Internet*) sets what
+the Cloudflare tunnel lets in from the Internet against what you want. It opens from the local network, Tailscale or
+WireGuard, like any administrator page; on the public address an administrator is an advanced person and only reads.
+
+The tunnel is the only truth: a name no rule mentions falls on the final rule (404) and is not reachable.
+**A new container is therefore private until you do something.**
+
+- **The snapshot.** A small service on the tunnel's machine writes, every ten minutes, the names the tunnel knows and what
+  each one does (an application, a refusal). It writes neither where a name is sent, nor the tunnel's identifier, nor its
+  credentials. A snapshot older than 30 minutes is not used: nothing is judged and no script is offered.
+- **Choosing.** For each service: its protection (*None*, *Own sign-in*, *Public by design*) and the *On the Internet* box.
+  A service is wanted on the Internet only if it is asked for **and** protected; a request with no protection is refused and
+  said. *Save* writes `exposure_owner.yml` (a `.avant-exposition-` copy of the previous file and the change record) but
+  **does not change the tunnel**.
+- **Names outside the catalogue.** The names the tunnel knows and no service carries (the home page, a site of another
+  stack, leftovers) are listed apart. Until a name is classed it is *unmanaged*: shown, never judged, never touched by the
+  script. Wildcards (`*.example.org`) are listed but neither classed nor changed; the bare name of a domain (the home
+  page) is never closed by the script.
+- **The gaps.** *Reachable from the Internet and not wanted there*; *wanted on the Internet but closed*; *asked for on the
+  Internet but no protection*; *an administration path answers from the Internet* (paths are declared by hand in
+  `admin_paths` of `exposure_owner.yml`).
+- **The tunnel script.** *Download the tunnel script* gives `exposition-appliquer.sh`, to copy to the tunnel's machine:
+
+```bash
+sudo bash exposition-appliquer.sh              # simulation: shows the change, touches nothing
+sudo bash exposition-appliquer.sh --appliquer  # applies (confirmation word: EXPOSER)
+sudo bash exposition-appliquer.sh --annuler    # puts the last copy back
+bash exposition-appliquer.sh --verifier        # probes every name from the Internet (public DNS)
+```
+
+  It keeps a dated copy of the configuration, validates it (`cloudflared tunnel ingress validate`), restarts the tunnel and
+  backs out by itself if anything fails. Closing a name turns its main rule into `http_status:403` and keeps the former
+  destination in a comment; reopening restores it. Path rules, wildcards and unmanaged names are left as they are. AIStack
+  never writes to the host.
+- **In the Health Cockpit.** The *Exposure* domain (weight 25) counts one finding per gap. With no recent snapshot or an
+  unreadable file it is "not instrumented" and says why, never "nothing to report".
+
+The tunnel snapshot is installed once, as root, on the tunnel's machine:
+
+```bash
+sudo install -m 0755 src/aistack/tunnel_snapshot.py /usr/local/sbin/aistack-tunnel-snapshot
+sudo cp deploy/tunnel-snapshot/aistack-tunnel-snapshot.service deploy/tunnel-snapshot/aistack-tunnel-snapshot.timer /etc/systemd/system/
+sudo install -d -o <owner> -g <group> <data>/security-host   # the account AIStack reads its data with
+sudo mkdir -p /etc/systemd/system/aistack-tunnel-snapshot.service.d
+# host.conf: [Service], Environment=OUTPUT=<data>/security-host and ReadWritePaths=<the same>
+sudo systemctl daemon-reload && sudo systemctl enable --now aistack-tunnel-snapshot.timer
+```
+
+What it did: `journalctl -u aistack-tunnel-snapshot -n 5`.
+
 ## Settings
 
 Opened from the **Settings** button at the top of every page.

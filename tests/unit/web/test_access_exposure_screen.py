@@ -27,17 +27,30 @@ TARGETS = (
 )
 
 
-def snapshot_text(stamp: datetime) -> str:
+def snapshot_text(stamp: datetime, *, extra: bool = False) -> str:
+    more = (
+        ("rule: app accueil.example.org -\nrule: app *.example.net -\n")
+        if extra
+        else ""
+    )
+
     return (
         f"# aistack-collected-at: {stamp.isoformat(timespec='seconds')}\n"
-        "rules: 3\n"
+        f"rules: {5 if extra else 3}\n"
         "rule: app jellyfin.example.org -\n"
         "rule: status-403 gitea.example.org -\n"
+        f"{more}"
         "rule: status-404 - -\n"
     )
 
 
-def app_in(tmp_path: Path, *, snapshot: bool = True, wishes: str | None = None):
+def app_in(
+    tmp_path: Path,
+    *,
+    snapshot: bool = True,
+    wishes: str | None = None,
+    extra: bool = False,
+):
     tmp_path.mkdir(parents=True, exist_ok=True)
     cmdb = tmp_path / "cmdb_probe_targets.yml"
     cmdb.write_text(TARGETS, encoding="utf-8")
@@ -50,7 +63,7 @@ def app_in(tmp_path: Path, *, snapshot: bool = True, wishes: str | None = None):
         folder = tmp_path / "security-host"
         folder.mkdir()
         (folder / "tunnel-ingress.txt").write_text(
-            snapshot_text(datetime.now(timezone.utc)), encoding="utf-8"
+            snapshot_text(datetime.now(timezone.utc), extra=extra), encoding="utf-8"
         )
 
     paths = WebPaths(
@@ -146,10 +159,10 @@ def test_saving_writes_the_wishes_and_the_page_shows_them(tmp_path: Path):
     )
     written = (tmp_path / "exposure_owner.yml").read_text(encoding="utf-8")
     assert (
-        "internet: [\x27service:jellyfin\x27]" in written
-        and "own_account: [\x27service:jellyfin\x27]" in written
+        "internet: ['service:jellyfin']" in written
+        and "own_account: ['service:jellyfin']" in written
     )
-    assert "public_by_design: [\x27service:gitea\x27]" in written
+    assert "public_by_design: ['service:gitea']" in written
     record = json.loads(
         (tmp_path / "declaration-change.json").read_text(encoding="utf-8")
     )
@@ -229,3 +242,69 @@ def test_no_script_without_a_recent_snapshot_and_none_for_a_user(tmp_path: Path)
     assert as_user(client(app_in(tmp_path / "again"))).get(
         "/access/exposure/script"
     ).status_code in (403, 404)
+
+
+def test_names_outside_the_catalogue_are_rows_of_the_form_and_wildcards_are_listed_apart(
+    tmp_path: Path,
+):
+    page = (
+        signed_in(client(app_in(tmp_path, extra=True)))
+        .get("/access/exposure?lang=en")
+        .text
+    )
+
+    assert (
+        'name="class__host:accueil.example.org"' in page
+        and 'name="internet__host:accueil.example.org"' in page
+    )
+    assert "Unmanaged" in page and "*.example.net" in page
+    assert 'name="class__host:*.example.net"' not in page
+
+
+def test_a_name_outside_the_catalogue_can_be_classed_and_saved(tmp_path: Path):
+    web = signed_in(client(app_in(tmp_path, extra=True)))
+
+    web.post(
+        "/access/exposure/save",
+        data={
+            "class__host:accueil.example.org": "design",
+            "internet__host:accueil.example.org": "on",
+        },
+    )
+
+    written = (tmp_path / "exposure_owner.yml").read_text(encoding="utf-8")
+    assert "public_by_design: ['host:accueil.example.org']" in written
+    assert "internet: ['host:accueil.example.org']" in written
+
+
+def test_the_script_leaves_an_unclassed_name_alone_and_closes_a_classed_one(
+    tmp_path: Path,
+):
+    alone = (
+        signed_in(client(app_in(tmp_path / "a", extra=True)))
+        .get("/access/exposure/script")
+        .text
+    )
+    wishes = "public_by_design: ['host:accueil.example.org']\n"
+    closed = (
+        signed_in(client(app_in(tmp_path / "b", extra=True, wishes=wishes)))
+        .get("/access/exposure/script")
+        .text
+    )
+
+    assert "accueil.example.org" not in alone
+    private = re.search(r'PRIVATE="([^"]*)"', closed)
+
+    assert private is not None and "accueil.example.org" in private.group(1).split()
+
+
+def test_a_refusal_is_shown_in_the_warning_colour(tmp_path: Path):
+    web = signed_in(client(app_in(tmp_path)))
+
+    reply = web.post("/access/exposure/save", data={"internet__service:gitea": "on"})
+    page = web.get(reply.headers["location"] + "&lang=en").text
+
+    assert "bad=1" in reply.headers["location"] and 'class="status bad"' in page
+    saved = web.post("/access/exposure/save", data={"class__service:gitea": "own"})
+
+    assert "bad=1" not in saved.headers["location"]

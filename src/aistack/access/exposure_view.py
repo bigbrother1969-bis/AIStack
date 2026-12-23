@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from aistack.access.exposure import (
+    HOST_PREFIX,
     PROTECTION_DESIGN,
     PROTECTION_NONE,
     PROTECTION_OWN,
@@ -22,6 +23,8 @@ from aistack.access.exposure import (
     find_gaps,
     judge,
     measure_host,
+    outside_entries,
+    wildcards,
 )
 from aistack.access.exposure_form import CLASSES, class_name, internet_name
 from aistack.access.model import SERVICE, Table
@@ -49,16 +52,30 @@ GAP_KEYS = {
 }
 
 
-def _row(exposure: Exposure, t: Translate, gaps_known: bool) -> dict[str, Any]:
+def _row(
+    exposure: Exposure, wishes: Wishes, t: Translate, gaps_known: bool
+) -> dict[str, Any]:
+    named = exposure.entry.id.startswith(HOST_PREFIX)
+    managed = not named or wishes.managed(exposure.entry.id)
+    none_key = (
+        "access.exposure.protection.unmanaged"
+        if named
+        else PROTECTION_KEYS[PROTECTION_NONE]
+    )
+
     return {
         "id": exposure.entry.id,
         "label": exposure.entry.name,
-        "host": exposure.host or exposure.entry.url,
+        "host": "" if named else exposure.host or exposure.entry.url,
         "internet_field": internet_name(exposure.entry.id),
         "class_field": class_name(exposure.entry.id),
         "asked": exposure.asked,
         "protection": exposure.protection,
-        "classes": [(value, t(PROTECTION_KEYS[value])) for value in CLASSES],
+        "managed": managed,
+        "classes": [
+            (value, t(none_key if value == PROTECTION_NONE else PROTECTION_KEYS[value]))
+            for value in CLASSES
+        ],
         "measure": exposure.measure.value,
         "measure_label": t(MEASURE_KEYS[exposure.measure]),
         "wanted": t("access.exposure.wanted_internet")
@@ -78,6 +95,7 @@ def build_view(
     *,
     wishes_ok: bool = True,
     status: str = "",
+    status_bad: bool = False,
 ) -> dict[str, Any]:
     """
     The page's data. When the wishes could not be read, or there is no recent snapshot, no gap is computed:
@@ -87,45 +105,43 @@ def build_view(
     judged = wishes_ok and snapshot is not None
 
     entries = [row.entry for row in table.rows if row.entry.kind == SERVICE]
-    exposures = {item.entry.id: item for item in judge(entries, snapshot, wishes)}
+    named = outside_entries(entries, snapshot)
+    exposures = {
+        item.entry.id: item for item in judge([*entries, *named], snapshot, wishes)
+    }
     sections: list[dict[str, Any]] = []
 
     for category, rows in table.grouped(SERVICE):
         sections.append(
             {
                 "title": category or t("access.category.unclassified"),
-                "rows": [_row(exposures[row.entry.id], t, judged) for row in rows],
+                "rows": [
+                    _row(exposures[row.entry.id], wishes, t, judged) for row in rows
+                ],
             }
         )
 
-    hosts = {item.host for item in exposures.values() if item.host}
-    outside: list[dict[str, str]] = []
-
-    if snapshot is not None:
-        seen: set[str] = set()
-
-        for rule in snapshot.rules:
-            if (
-                not rule.hostname
-                or rule.path
-                or rule.hostname in hosts
-                or rule.hostname in seen
-            ):
-                continue
-
-            seen.add(rule.hostname)
-            measure = measure_host(snapshot, rule.hostname)
-            outside.append(
-                {
-                    "host": rule.hostname,
-                    "measure": measure.value,
-                    "measure_label": t(MEASURE_KEYS[measure]),
-                }
-            )
+    outside = [_row(exposures[entry.id], wishes, t, judged) for entry in named]
+    jokers = [
+        {
+            "host": name,
+            "measure": measure_host(snapshot, name).value,
+            "measure_label": t(MEASURE_KEYS[measure_host(snapshot, name)]),
+        }
+        for name in wildcards(snapshot)
+    ]
+    unmanaged_open = sum(
+        1
+        for entry in named
+        if exposures[entry.id].measure is Measure.INTERNET
+        and not wishes.managed(entry.id)
+    )
 
     return {
         "sections": sections,
         "outside": outside,
+        "jokers": jokers,
+        "unmanaged_open": unmanaged_open if judged else 0,
         "measured": snapshot is not None,
         "when": snapshot.collected_at.strftime("%Y-%m-%d %H:%M UTC")
         if snapshot is not None
@@ -136,6 +152,7 @@ def build_view(
         "gaps": len(find_gaps(exposures.values())) if judged else 0,
         "wishes_ok": wishes_ok,
         "status": status,
+        "status_bad": status_bad,
         "can_script": snapshot is not None and wishes_ok,
     }
 
@@ -169,6 +186,12 @@ def script_inputs(
             or item.measure is Measure.OFF_TUNNEL
         ):
             continue
+
+        if item.entry.id.startswith(HOST_PREFIX) and not wishes.managed(item.entry.id):
+            continue  # a name the owner has not classed: shown, never changed
+
+        if not item.wanted and host.count(".") == 1:
+            continue  # the bare name of a zone is the home page: the script never closes it
 
         (public if item.wanted else private).add(host)
 

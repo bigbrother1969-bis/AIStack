@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 
 from aistack.access.exposure import (
+    HOST_PREFIX,
     PROTECTION_DESIGN,
     PROTECTION_NONE,
     PROTECTION_OWN,
@@ -58,10 +59,22 @@ def wishes_from_form(
                 refused.append(entry.id)
 
     known = {entry.id for entry in listed}
+
+    # A name of the tunnel that is not listed now (no snapshot, or a service carries it since) keeps what was said.
+    for identifier in sorted(_unlisted_hosts(previous) - known):
+        if previous.asked(identifier):
+            internet.add(identifier)
+
+        if identifier in previous.own_account:
+            own.add(identifier)
+
+        if identifier in previous.public_by_design:
+            design.add(identifier)
+
     kept = {
         identifier: paths
         for identifier, paths in previous.admin_paths.items()
-        if identifier in known
+        if identifier in known or identifier.startswith(HOST_PREFIX)
     }
 
     return (
@@ -73,6 +86,14 @@ def wishes_from_form(
         ),
         tuple(refused),
     )
+
+
+def _unlisted_hosts(wishes: Wishes) -> set[str]:
+    every = (
+        set(wishes.internet) | set(wishes.own_account) | set(wishes.public_by_design)
+    )
+
+    return {identifier for identifier in every if identifier.startswith(HOST_PREFIX)}
 
 
 def describe_changes(entries: Iterable[Entry], old: Wishes, new: Wishes) -> list[str]:

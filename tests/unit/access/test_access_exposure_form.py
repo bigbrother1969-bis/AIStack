@@ -89,3 +89,36 @@ def test_changes_are_said_one_phrase_per_service() -> None:
         "service:pdf -internet",
     ]
     assert describe_changes(ENTRIES, new, new) == []
+
+
+def test_a_name_outside_the_catalogue_is_classed_like_a_service() -> None:
+    host = Entry(
+        id="host:accueil.example.org",
+        kind=SERVICE,
+        lowest=ANONYMOUS,
+        name="accueil.example.org",
+        url="https://accueil.example.org",
+    )
+    fields = {class_name(host.id): "design", internet_name(host.id): "on"}
+
+    wishes, refused = wishes_from_form([*ENTRIES, host], fields, Wishes())
+
+    assert (
+        wishes.public_by_design == {host.id}
+        and wishes.internet == {host.id}
+        and refused == ()
+    )
+
+
+def test_a_name_not_listed_this_time_keeps_what_was_said() -> None:
+    previous = Wishes(
+        internet=frozenset({"host:accueil.example.org"}),
+        public_by_design=frozenset({"host:accueil.example.org"}),
+        admin_paths={"host:accueil.example.org": ("/admin",)},
+    )
+
+    wishes, _refused = wishes_from_form(
+        ENTRIES, {}, previous
+    )  # e.g. no snapshot: the name is not offered
+
+    assert wishes == previous

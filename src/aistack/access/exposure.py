@@ -17,6 +17,10 @@ Three things, all pure functions over values already read:
   what has none is never put on the Internet: the ceiling is the code's, the owner's file can only ask
   for less.
 
+A name the tunnel knows and no service of the house carries (the home page, a site served by
+another stack) can be classed too, as a `host:<name>` pseudo-service. Such a name is *managed* only once
+the owner has classed or asked for it: until then it is shown, never judged and never touched by the script.
+
 `judge` sets the measure against the wish for every service and names the gaps. It decides
 nothing and writes nothing.
 """
@@ -31,7 +35,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from urllib.parse import urlsplit
 
-from aistack.access.model import SERVICE, Entry
+from aistack.access.model import ANONYMOUS, SERVICE, Entry
 
 HEADER = "# aistack-collected-at:"
 # The collector runs every ten minutes: three missed passes and the snapshot no longer says what the tunnel does.
@@ -49,6 +53,7 @@ class Measure(StrEnum):
     NOT_MEASURED = "not-measured"
 
 
+HOST_PREFIX = "host:"
 PROTECTION_OWN = "own"
 PROTECTION_DESIGN = "design"
 PROTECTION_NONE = "none"
@@ -245,6 +250,11 @@ class Wishes:
     def asked(self, entry_id: str) -> bool:
         return entry_id in self.internet
 
+    def managed(self, entry_id: str) -> bool:
+        """Classed or asked for by the owner: what the page judges and the script may change."""
+
+        return self.protection(entry_id) != PROTECTION_NONE or self.asked(entry_id)
+
     def wanted(self, entry_id: str) -> bool:
         """Asked for, and allowed: what the owner's file comes to once the ceiling is applied."""
 
@@ -296,10 +306,75 @@ def _gaps(
     return tuple(found)
 
 
+def host_entry(name: str) -> Entry:
+    """A name of the tunnel that no service carries, as a pseudo-service the owner can class."""
+
+    return Entry(
+        id=f"{HOST_PREFIX}{name}",
+        kind=SERVICE,
+        lowest=ANONYMOUS,
+        name=name,
+        url=f"https://{name}",
+    )
+
+
+def outside_entries(entries: Iterable[Entry], snapshot: Snapshot | None) -> list[Entry]:
+    """
+    The names the tunnel routes that none of `entries` carries, in the order of the rules. Wildcards and path rules
+    are not names the owner can class: a wildcard answers many names, and a path rule is a part of one.
+    """
+
+    if snapshot is None:
+        return []
+
+    taken = {host for host in (host_of(entry.url) for entry in entries) if host}
+    names: list[str] = []
+
+    for rule in snapshot.rules:
+        host = rule.hostname
+
+        if (
+            not host
+            or rule.path
+            or "*" in host
+            or host in taken
+            or host in names
+            or not is_name(host)
+        ):
+            continue
+
+        names.append(host)
+
+    return [host_entry(name) for name in names]
+
+
+def wildcards(snapshot: Snapshot | None) -> list[str]:
+    """The wildcard names of the tunnel, shown but never classed or changed by the script."""
+
+    if snapshot is None:
+        return []
+
+    found: list[str] = []
+
+    for rule in snapshot.rules:
+        if (
+            rule.hostname
+            and "*" in rule.hostname
+            and not rule.path
+            and rule.hostname not in found
+        ):
+            found.append(rule.hostname)
+
+    return found
+
+
 def judge(
     entries: Iterable[Entry], snapshot: Snapshot | None, wishes: Wishes
 ) -> tuple[Exposure, ...]:
-    """The exposure of every service among `entries` (screens are not reached through the tunnel), in order."""
+    """
+    The exposure of every service among `entries` (screens are not reached through the tunnel), in order.
+    A `host:` pseudo-service the owner has neither classed nor asked for is measured, never judged.
+    """
 
     rows: list[Exposure] = []
 
@@ -309,6 +384,7 @@ def judge(
 
         host = host_of(entry.url)
         measure = measure_host(snapshot, host)
+        unmanaged = entry.id.startswith(HOST_PREFIX) and not wishes.managed(entry.id)
         rows.append(
             Exposure(
                 entry=entry,
@@ -317,7 +393,9 @@ def judge(
                 asked=wishes.asked(entry.id),
                 wanted=wishes.wanted(entry.id),
                 protection=wishes.protection(entry.id),
-                gaps=_gaps(entry.id, host, measure, snapshot, wishes),
+                gaps=()
+                if unmanaged
+                else _gaps(entry.id, host, measure, snapshot, wishes),
             )
         )
 

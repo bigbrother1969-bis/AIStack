@@ -10,13 +10,14 @@ rather than guesses around.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from aistack.access.exposure import Snapshot, Wishes, parse_snapshot
+from aistack.access.exposure import HOST_PREFIX, Snapshot, Wishes, parse_snapshot
 from aistack.access.model import SERVICE_PREFIX
 
 
@@ -31,6 +32,19 @@ def read_snapshot(path: Path, now: datetime) -> Snapshot | None:
     return snapshot if snapshot.fresh(now) else None
 
 
+HOST_ID = re.compile(
+    r"^host:[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+)
+
+
+def _is_id(identifier: str) -> bool:
+    """A service of the catalogue (`service:…`) or a name of the tunnel no service carries (`host:<name>`)."""
+
+    return (
+        identifier.startswith(SERVICE_PREFIX) or HOST_ID.match(identifier) is not None
+    )
+
+
 def _identifiers(path: Path, data: dict[str, Any], key: str) -> frozenset[str]:
     value = data.get(key) or []
 
@@ -40,9 +54,9 @@ def _identifiers(path: Path, data: dict[str, Any], key: str) -> frozenset[str]:
     found: set[str] = set()
 
     for item in value:
-        if not isinstance(item, str) or not item.startswith(SERVICE_PREFIX):
+        if not isinstance(item, str) or not _is_id(item):
             raise ValueError(
-                f"exposure wishes {path}: `{key}` lists {item!r}; expected a `{SERVICE_PREFIX}…` id"
+                f"exposure wishes {path}: `{key}` lists {item!r}; expected a `{SERVICE_PREFIX}…` or `{HOST_PREFIX}<name>` id"
             )
 
         found.add(item)
@@ -70,7 +84,7 @@ def load_wishes(path: Path) -> Wishes:
     admin: dict[str, tuple[str, ...]] = {}
 
     for identifier, listed in paths.items():
-        if not isinstance(identifier, str) or not identifier.startswith(SERVICE_PREFIX):
+        if not isinstance(identifier, str) or not _is_id(identifier):
             raise ValueError(
                 f"exposure wishes {path}: `admin_paths` names {identifier!r}; expected a `{SERVICE_PREFIX}…` id"
             )

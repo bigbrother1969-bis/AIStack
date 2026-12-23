@@ -88,6 +88,7 @@ exposure:
   tooltip:
     ask: "{name}: wanted on the Internet"
   protection:
+    unmanaged: "Unmanaged"
     none: "None"
     own: "Own sign-in"
     design: "Public by design"
@@ -112,4 +113,8 @@ exposure:
     not_allowed: "Asked for on the Internet but no protection: the ceiling refuses"
     admin_open: "An administration path answers from the Internet"
   outside_heading: "Tunnel names outside the catalogue"
-  outside_note: "Names the tunnel knows that no service of the house carries (landing page, wildcards, leftovers). The script leaves them alone."
+  outside_note: "Names the tunnel knows and no service of the house carries (the home page, sites of another stack, leftovers). Until a name is classed it is shown but never judged, and the script leaves it alone. Class it (and untick Internet to close it) so the page judges it and the script manages it. The bare name of a domain is never closed by the script."
+  unmanaged: "Unmanaged"
+  count_unmanaged: "name(s) outside the catalogue are open and not classed yet"
+  jokers_heading: "Tunnel wildcards"
+  jokers_note: "A wildcard answers many names: it is shown, but neither classed nor changed by the script. Decide by hand in the tunnel configuration."

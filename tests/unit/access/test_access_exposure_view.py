@@ -107,18 +107,64 @@ def test_a_service_with_no_rule_is_absent_and_not_a_gap() -> None:
 def test_counts() -> None:
     view = build_view(TABLE, SNAPSHOT, WISHES, t)
 
-    assert view["public"] == 1 and view["gaps"] == 1
+    assert (
+        view["public"] == 2 and view["gaps"] == 1
+    )  # jellyfin and the home page; the home page is not judged
 
 
-def test_names_of_the_tunnel_that_no_service_carries_are_listed_once_with_their_measure() -> (
+def test_names_of_the_tunnel_that_no_service_carries_are_rows_the_owner_can_class() -> (
     None
 ):
-    outside = build_view(TABLE, SNAPSHOT, WISHES, t)["outside"]
+    view = build_view(TABLE, SNAPSHOT, WISHES, t)
+    [row] = view["outside"]
 
-    assert [(item["host"], item["measure"]) for item in outside] == [
-        ("accueil.example.org", "internet"),
-        ("*.example.net", "internet"),
+    assert (
+        row["id"] == "host:accueil.example.org"
+        and row["label"] == "accueil.example.org"
+        and row["host"] == ""
+    )
+    assert (
+        row["measure"] == "internet"
+        and not row["managed"]
+        and row["gaps"] == []
+        and not row["differs"]
+    )
+    assert row["class_field"] == "class__host:accueil.example.org"
+    assert [label for _value, label in row["classes"]][
+        0
+    ] == "access.exposure.protection.unmanaged"
+    assert view["unmanaged_open"] == 1
+
+
+def test_wildcards_are_shown_apart_and_cannot_be_classed() -> None:
+    view = build_view(TABLE, SNAPSHOT, WISHES, t)
+
+    assert [(item["host"], item["measure"]) for item in view["jokers"]] == [
+        ("*.example.net", "internet")
     ]
+    assert all("*" not in row["id"] for row in view["outside"])
+
+
+def test_a_name_outside_the_catalogue_is_judged_once_the_owner_has_classed_it() -> None:
+    wishes = Wishes(public_by_design=frozenset({"host:accueil.example.org"}))
+    row = build_view(TABLE, SNAPSHOT, wishes, t)["outside"][0]
+
+    assert (
+        row["managed"]
+        and row["differs"]
+        and row["gaps"] == ["access.exposure.gap.exposed"]
+    )
+    assert build_view(TABLE, SNAPSHOT, wishes, t)["unmanaged_open"] == 0
+
+
+def test_the_bad_status_flag_is_carried() -> None:
+    assert (
+        build_view(TABLE, SNAPSHOT, WISHES, t, status="x", status_bad=True)[
+            "status_bad"
+        ]
+        is True
+    )
+    assert build_view(TABLE, SNAPSHOT, WISHES, t)["status_bad"] is False
 
 
 def test_without_a_snapshot_nothing_is_judged() -> None:
@@ -183,3 +229,53 @@ def test_a_name_on_another_zone_is_not_the_tunnels_business() -> None:
     ) or ([], [], [])
 
     assert "nas.other.org" not in private and "jellyfin.example.org" in private
+
+
+def _inputs(wishes: Wishes):
+    entries = [row.entry for row in TABLE.rows]
+    from aistack.access.exposure import outside_entries
+
+    named = outside_entries(entries, SNAPSHOT)
+
+    return script_inputs(judge([*entries, *named], SNAPSHOT, wishes), SNAPSHOT, wishes)
+
+
+def test_the_script_does_not_touch_a_name_the_owner_has_not_classed() -> None:
+    public, private, _guards = _inputs(Wishes()) or ([], [], [])
+
+    assert "accueil.example.org" not in public and "accueil.example.org" not in private
+
+
+def test_the_script_manages_a_name_outside_the_catalogue_once_it_is_classed() -> None:
+    kept = Wishes(
+        public_by_design=frozenset({"host:accueil.example.org"}),
+        internet=frozenset({"host:accueil.example.org"}),
+    )
+    closed = Wishes(public_by_design=frozenset({"host:accueil.example.org"}))
+
+    assert "accueil.example.org" in (_inputs(kept) or ([], [], []))[0]
+    assert "accueil.example.org" in (_inputs(closed) or ([], [], []))[1]
+
+
+def test_the_script_never_closes_the_bare_name_of_a_zone() -> None:
+    table = build_table(
+        [
+            Entry(
+                id="service:home",
+                kind=SERVICE,
+                lowest=ANONYMOUS,
+                name="Home",
+                url="https://example.org",
+            )
+        ],
+        {},
+    )
+    snapshot = parse_snapshot(
+        "# aistack-collected-at: 2026-12-23T09:57:34+00:00\nrules: 2\nrule: app example.org -\nrule: status-404 - -\n"
+    )
+    entries = [row.entry for row in table.rows]
+    _public, private, _guards = script_inputs(
+        judge(entries, snapshot, Wishes()), snapshot, Wishes()
+    ) or ([], [], [])
+
+    assert private == []

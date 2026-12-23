@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from aistack.access.exposure import (
+    HOST_PREFIX,
     Gap,
     Measure,
     Snapshot,
@@ -13,7 +14,9 @@ from aistack.access.exposure import (
     host_of,
     judge,
     measure_host,
+    outside_entries,
     parse_snapshot,
+    wildcards,
 )
 from aistack.access.model import ANONYMOUS, SCREEN, SERVICE, Entry
 
@@ -239,3 +242,47 @@ def test_a_public_site_open_on_the_internet_is_as_wanted() -> None:
     )[0]
 
     assert row.protection == "design" and row.wanted and row.gaps == ()
+
+
+def test_names_no_service_carries_become_pseudo_services_in_the_order_of_the_rules() -> (
+    None
+):
+    snapshot = parse_snapshot(TEXT)
+    entries = [service("aistack", "https://aistack.persiaut-family.fr")]
+    named = outside_entries(entries, snapshot)
+
+    assert [entry.id for entry in named] == [
+        f"{HOST_PREFIX}vault.persiaut-family.fr",
+        f"{HOST_PREFIX}gitea.persiaut-family.fr",
+        f"{HOST_PREFIX}odd.persiaut-family.fr",
+    ]  # no wildcard, no path rule, no name a service carries
+    assert outside_entries(entries, None) == []
+
+
+def test_wildcards_are_listed_apart() -> None:
+    assert wildcards(parse_snapshot(TEXT)) == ["*.persiaut-consulting.eu"]
+    assert wildcards(None) == []
+
+
+def test_a_name_is_managed_once_classed_or_asked_for() -> None:
+    assert not Wishes().managed("host:x.example.org")
+    assert Wishes(own_account=frozenset({"host:x.example.org"})).managed(
+        "host:x.example.org"
+    )
+    assert Wishes(internet=frozenset({"host:x.example.org"})).managed(
+        "host:x.example.org"
+    )
+
+
+def test_an_unmanaged_name_is_measured_but_never_judged() -> None:
+    snapshot = parse_snapshot(TEXT)
+    named = outside_entries([], snapshot)
+    [vault, *_rest] = judge(named, snapshot, Wishes())
+
+    assert vault.measure is Measure.INTERNET and vault.gaps == ()
+
+    [again, *_] = judge(
+        named, snapshot, Wishes(public_by_design=frozenset({vault.entry.id}))
+    )
+
+    assert again.gaps == (Gap.EXPOSED,)

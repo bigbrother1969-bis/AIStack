@@ -88,6 +88,7 @@ exposure:
   tooltip:
     ask: "{name} : voulu sur Internet"
   protection:
+    unmanaged: "Non géré"
     none: "Aucune"
     own: "Connexion propre"
     design: "Public par conception"
@@ -112,4 +113,8 @@ exposure:
     not_allowed: "Demandé sur Internet mais sans protection : le plafond refuse"
     admin_open: "Un chemin d'administration répond depuis Internet"
   outside_heading: "Noms du tunnel hors catalogue"
-  outside_note: "Des noms que le tunnel connaît et qu'aucun service de la maison ne porte (accueil, jokers, restes). Le script ne les touche pas."
+  outside_note: "Des noms que le tunnel connaît et qu'aucun service de la maison ne porte (accueil, sites d'une autre pile, restes). Tant qu'un nom n'est pas classé, il est montré mais jamais jugé, et le script n'y touche pas. Classe-le (et décoche Internet pour le fermer) pour que la page le juge et que le script le gère. Le nom nu d'un domaine n'est jamais fermé par le script."
+  unmanaged: "Non géré"
+  count_unmanaged: "nom(s) hors catalogue ouvert(s), pas encore classé(s)"
+  jokers_heading: "Jokers du tunnel"
+  jokers_note: "Un joker répond à de nombreux noms : il est montré, mais ni classé ni modifié par le script. À décider à la main dans la configuration du tunnel."

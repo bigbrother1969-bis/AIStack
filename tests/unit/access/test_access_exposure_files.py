@@ -121,3 +121,31 @@ def test_no_wish_renders_the_header_alone_and_reads_back_empty(tmp_path: Path) -
 
     assert path.read_text(encoding="utf-8") == HEADER
     assert load_wishes(path) == Wishes()
+
+
+def test_a_name_of_the_tunnel_is_a_valid_id(tmp_path: Path) -> None:
+    path = tmp_path / "exposure_owner.yml"
+    path.write_text(
+        "internet: ['host:accueil.example.org']\nadmin_paths:\n  'host:accueil.example.org': [/admin]\n",
+        encoding="utf-8",
+    )
+
+    assert load_wishes(path).asked("host:accueil.example.org")
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "host:",
+        "host:*.example.org",
+        "host:a b.example.org",
+        "host:example",
+        "host:Ex.org;rm",
+    ],
+)
+def test_a_wrong_name_id_is_a_value_error(tmp_path: Path, bad: str) -> None:
+    path = tmp_path / "exposure_owner.yml"
+    path.write_text(f"internet: ['{bad}']\n", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        load_wishes(path)

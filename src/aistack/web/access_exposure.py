@@ -22,12 +22,12 @@ import yaml
 from fastapi import Request
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
 
-from aistack.access.exposure import Wishes, judge
+from aistack.access.exposure import Wishes, judge, outside_entries
 from aistack.access.exposure_files import load_wishes, read_snapshot, render_wishes
 from aistack.access.exposure_form import describe_changes, wishes_from_form
 from aistack.access.exposure_script import build_script
 from aistack.access.exposure_view import build_view, script_inputs
-from aistack.access.model import SERVICE
+from aistack.access.model import SERVICE, Entry
 from aistack.declaration import write_declaration
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
@@ -54,6 +54,15 @@ def _language(request: Request) -> PageLanguage:
         request.cookies.get(LANGUAGE_COOKIE),
         request.app.state.languages,
     )
+
+
+def _entries(request: Request, snapshot: Any) -> list[Entry]:
+    """The services of the catalogue, then the names of the tunnel that none of them carries."""
+
+    table = access_table(request)
+    entries = [row.entry for row in table.rows if row.entry.kind == SERVICE]
+
+    return [*entries, *outside_entries(entries, snapshot)]
 
 
 def _read(request: Request) -> tuple[Any, Wishes, bool]:
@@ -83,6 +92,7 @@ def exposure_page(request: Request, base: str) -> Response:
             language.t,
             wishes_ok=wishes_ok,
             status=request.query_params.get("status", ""),
+            status_bad=request.query_params.get("bad") == "1",
         ),
         **language.context(),
     }
@@ -100,17 +110,15 @@ async def exposure_save(request: Request, base: str) -> RedirectResponse:
     """Write the wishes of the form, whole, and say what changed and what the ceiling refused."""
 
     form = await request.form()
-    table = access_table(request)
-    entries = [row.entry for row in table.rows if row.entry.kind == SERVICE]
-    _snapshot, previous, readable = _read(request)
+    snapshot, previous, readable = _read(request)
+    entries = _entries(request, snapshot)
     language = _language(request)
 
     if not readable:
         # Never overwrite a file that could not be read: it may hold what the owner wrote by hand.
-        return RedirectResponse(
-            f"{base}/exposure?status={quote(language.t('access.exposure.status.unreadable'))}",
-            303,
-        )
+        message = quote(language.t("access.exposure.status.unreadable"))
+
+        return RedirectResponse(f"{base}/exposure?status={message}&bad=1", 303)
 
     wishes, refused = wishes_from_form(
         entries, {key: str(value) for key, value in form.items()}, previous
@@ -141,15 +149,18 @@ async def exposure_save(request: Request, base: str) -> RedirectResponse:
     if refused:
         status += " " + language.t("access.exposure.status.refused", count=len(refused))
 
-    return RedirectResponse(f"{base}/exposure?status={quote(status)}", status_code=303)
+    bad = "&bad=1" if refused else ""
+
+    return RedirectResponse(
+        f"{base}/exposure?status={quote(status)}{bad}", status_code=303
+    )
 
 
 def exposure_script(request: Request) -> Response:
     """The script that makes the tunnel say what the owner wants; nothing without a recent snapshot."""
 
     snapshot, wishes, wishes_ok = _read(request)
-    table = access_table(request)
-    entries = [row.entry for row in table.rows if row.entry.kind == SERVICE]
+    entries = _entries(request, snapshot)
     inputs = (
         script_inputs(judge(entries, snapshot, wishes), snapshot, wishes)
         if wishes_ok

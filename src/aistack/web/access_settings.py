@@ -33,7 +33,7 @@ from aistack.declaration import write_declaration
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
 from aistack.web.access import access_table, screen_access
-from aistack.web.access_exposure import exposure_page
+from aistack.web.access_exposure import exposure_page, exposure_save, exposure_script
 from aistack.web.authentication import ADMIN_ACTION, current_session
 from aistack.web.exposure import PUBLIC
 from aistack.web.templating import templates
@@ -190,3 +190,17 @@ def exposure(request: Request) -> Response:
     """What the tunnel lets in from the Internet, set against what the owner wants (read only)."""
 
     return exposure_page(request, PREFIX)
+
+
+@router.post("/exposure/save", include_in_schema=False, dependencies=[ADMIN_ACTION])
+async def exposure_save_route(request: Request) -> RedirectResponse:
+    """Write the wishes of the exposure form, whole, and say what changed."""
+
+    return await exposure_save(request, PREFIX)
+
+
+@router.get("/exposure/script", include_in_schema=False)
+def exposure_script_route(request: Request) -> Response:
+    """The script that makes the tunnel say what the owner wants (shown and downloaded, never run by AIStack)."""
+
+    return exposure_script(request)

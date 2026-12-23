@@ -7,10 +7,13 @@ template draws out. Every text goes through `t`, with literal keys so the catalo
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from aistack.access.exposure import (
+    PROTECTION_DESIGN,
+    PROTECTION_NONE,
+    PROTECTION_OWN,
     Exposure,
     Gap,
     Measure,
@@ -20,6 +23,7 @@ from aistack.access.exposure import (
     judge,
     measure_host,
 )
+from aistack.access.exposure_form import CLASSES, class_name, internet_name
 from aistack.access.model import SERVICE, Table
 
 Translate = Callable[..., str]
@@ -31,6 +35,11 @@ MEASURE_KEYS = {
     Measure.OFF_TUNNEL: "access.exposure.measure.off_tunnel",
     Measure.OTHER: "access.exposure.measure.other",
     Measure.NOT_MEASURED: "access.exposure.measure.not_measured",
+}
+PROTECTION_KEYS = {
+    PROTECTION_NONE: "access.exposure.protection.none",
+    PROTECTION_OWN: "access.exposure.protection.own",
+    PROTECTION_DESIGN: "access.exposure.protection.design",
 }
 GAP_KEYS = {
     Gap.EXPOSED: "access.exposure.gap.exposed",
@@ -45,9 +54,11 @@ def _row(exposure: Exposure, t: Translate, gaps_known: bool) -> dict[str, Any]:
         "id": exposure.entry.id,
         "label": exposure.entry.name,
         "host": exposure.host or exposure.entry.url,
-        "own": t("access.exposure.own_yes")
-        if exposure.own_account
-        else t("access.exposure.own_no"),
+        "internet_field": internet_name(exposure.entry.id),
+        "class_field": class_name(exposure.entry.id),
+        "asked": exposure.asked,
+        "protection": exposure.protection,
+        "classes": [(value, t(PROTECTION_KEYS[value])) for value in CLASSES],
         "measure": exposure.measure.value,
         "measure_label": t(MEASURE_KEYS[exposure.measure]),
         "wanted": t("access.exposure.wanted_internet")
@@ -66,6 +77,7 @@ def build_view(
     t: Translate,
     *,
     wishes_ok: bool = True,
+    status: str = "",
 ) -> dict[str, Any]:
     """
     The page's data. When the wishes could not be read, or there is no recent snapshot, no gap is computed:
@@ -123,4 +135,48 @@ def build_view(
         ),
         "gaps": len(find_gaps(exposures.values())) if judged else 0,
         "wishes_ok": wishes_ok,
+        "status": status,
+        "can_script": snapshot is not None and wishes_ok,
     }
+
+
+def script_inputs(
+    exposures: Iterable[Exposure], snapshot: Snapshot | None, wishes: Wishes
+) -> tuple[list[str], list[str], list[tuple[str, str]]] | None:
+    """
+    The names the generated script must open, close and guard; `None` without a recent snapshot (the script
+    would work blind). Only names under a zone the tunnel already serves are taken: a service on another domain
+    or an address is not the tunnel's business.
+    """
+
+    if snapshot is None:
+        return None
+
+    zones = {
+        ".".join(rule.hostname.split(".")[-2:])
+        for rule in snapshot.rules
+        if rule.hostname
+    }
+    public: set[str] = set()
+    private: set[str] = set()
+
+    for item in exposures:
+        host = item.host
+
+        if (
+            not host
+            or ".".join(host.split(".")[-2:]) not in zones
+            or item.measure is Measure.OFF_TUNNEL
+        ):
+            continue
+
+        (public if item.wanted else private).add(host)
+
+    guards = [
+        (item.host, path)
+        for item in exposures
+        if item.host in public
+        for path in wishes.admin_paths.get(item.entry.id, ())
+    ]
+
+    return sorted(public), sorted(private - public), guards

@@ -35,13 +35,17 @@ rule: status-404 - -
 
 
 def service(slug: str, url: str) -> Entry:
-    return Entry(id=f"service:{slug}", kind=SERVICE, lowest=ANONYMOUS, name=slug, url=url)
+    return Entry(
+        id=f"service:{slug}", kind=SERVICE, lowest=ANONYMOUS, name=slug, url=url
+    )
 
 
 def test_parse_reads_rules_in_order() -> None:
     snapshot = parse_snapshot(TEXT)
 
-    assert snapshot.collected_at == datetime(2026, 12, 23, 9, 57, 34, tzinfo=timezone.utc)
+    assert snapshot.collected_at == datetime(
+        2026, 12, 23, 9, 57, 34, tzinfo=timezone.utc
+    )
     assert [rule.hostname for rule in snapshot.rules] == [
         "aistack.persiaut-family.fr",
         "vault.persiaut-family.fr",
@@ -107,8 +111,13 @@ def test_measure_path_rule_comes_before_app_rule() -> None:
     snapshot = parse_snapshot(TEXT)
 
     assert measure_host(snapshot, "vault.persiaut-family.fr", "/") is Measure.INTERNET
-    assert measure_host(snapshot, "vault.persiaut-family.fr", "/admin") is Measure.PRIVATE
-    assert measure_host(snapshot, "vault.persiaut-family.fr", "/admin/users") is Measure.PRIVATE
+    assert (
+        measure_host(snapshot, "vault.persiaut-family.fr", "/admin") is Measure.PRIVATE
+    )
+    assert (
+        measure_host(snapshot, "vault.persiaut-family.fr", "/admin/users")
+        is Measure.PRIVATE
+    )
 
 
 def test_measure_wildcard_does_not_take_the_bare_domain() -> None:
@@ -128,12 +137,16 @@ def test_measure_off_tunnel_and_not_measured() -> None:
 
 
 def test_ceiling_asking_is_not_enough() -> None:
-    wishes = Wishes(internet=frozenset({"service:a"}), own_account=frozenset({"service:b"}))
+    wishes = Wishes(
+        internet=frozenset({"service:a"}), own_account=frozenset({"service:b"})
+    )
 
     assert wishes.asked("service:a") and not wishes.wanted("service:a")
     assert not wishes.may_open("service:a")
     assert not wishes.asked("service:b") and not wishes.wanted("service:b")
-    assert Wishes(internet=frozenset({"service:b"}), own_account=frozenset({"service:b"})).wanted("service:b")
+    assert Wishes(
+        internet=frozenset({"service:b"}), own_account=frozenset({"service:b"})
+    ).wanted("service:b")
 
 
 def test_judge_names_every_kind_of_gap() -> None:
@@ -158,11 +171,17 @@ def test_judge_names_every_kind_of_gap() -> None:
     assert rows["service:gitea"].gaps == (Gap.NOT_OPEN,)
     assert rows["service:vault"].gaps == (Gap.EXPOSED,)
     assert rows["service:noaccount"].gaps == (Gap.NOT_ALLOWED,)
-    assert [row.entry.id for row in find_gaps(rows.values())] == ["service:gitea", "service:vault", "service:noaccount"]
+    assert [row.entry.id for row in find_gaps(rows.values())] == [
+        "service:gitea",
+        "service:vault",
+        "service:noaccount",
+    ]
 
 
 def test_admin_path_open_is_seen() -> None:
-    open_text = TEXT.replace("rule: status-403 vault.persiaut-family.fr ^/admin\n", "").replace("rules: 7", "rules: 6")
+    open_text = TEXT.replace(
+        "rule: status-403 vault.persiaut-family.fr ^/admin\n", ""
+    ).replace("rules: 7", "rules: 6")
     wishes = Wishes(
         internet=frozenset({"service:vault"}),
         own_account=frozenset({"service:vault"}),
@@ -178,7 +197,9 @@ def test_admin_path_open_is_seen() -> None:
 
 
 def test_without_snapshot_nothing_is_judged() -> None:
-    wishes = Wishes(internet=frozenset({"service:a"}), own_account=frozenset({"service:a"}))
+    wishes = Wishes(
+        internet=frozenset({"service:a"}), own_account=frozenset({"service:a"})
+    )
     row = judge([service("a", "https://a.b.fr")], None, wishes)[0]
 
     assert row.measure is Measure.NOT_MEASURED
@@ -188,3 +209,33 @@ def test_without_snapshot_nothing_is_judged() -> None:
 
 def test_snapshot_type() -> None:
     assert isinstance(parse_snapshot(TEXT), Snapshot)
+
+
+def test_public_by_design_passes_the_ceiling_like_an_account_of_its_own() -> None:
+    wishes = Wishes(
+        internet=frozenset({"service:site", "service:tool", "service:both"}),
+        own_account=frozenset({"service:both"}),
+        public_by_design=frozenset({"service:site", "service:both"}),
+    )
+
+    assert wishes.protection("service:site") == "design"
+    assert wishes.protection("service:both") == "own"
+    assert wishes.protection("service:tool") == "none"
+    assert (
+        wishes.wanted("service:site")
+        and wishes.wanted("service:both")
+        and not wishes.wanted("service:tool")
+    )
+
+
+def test_a_public_site_open_on_the_internet_is_as_wanted() -> None:
+    snapshot = parse_snapshot(TEXT)
+    wishes = Wishes(
+        internet=frozenset({"service:aistack"}),
+        public_by_design=frozenset({"service:aistack"}),
+    )
+    row = judge(
+        [service("aistack", "https://aistack.persiaut-family.fr")], snapshot, wishes
+    )[0]
+
+    assert row.protection == "design" and row.wanted and row.gaps == ()

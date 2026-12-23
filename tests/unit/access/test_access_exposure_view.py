@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
-from aistack.access.exposure import Wishes, parse_snapshot
-from aistack.access.exposure_view import GAP_KEYS, MEASURE_KEYS, build_view
+from aistack.access.exposure import Wishes, judge, parse_snapshot
+from aistack.access.exposure_view import (
+    GAP_KEYS,
+    MEASURE_KEYS,
+    PROTECTION_KEYS,
+    build_view,
+    script_inputs,
+)
 from aistack.access.model import ANONYMOUS, SERVICE, Entry, build_table
 
 SNAPSHOT = parse_snapshot(
@@ -73,7 +79,12 @@ def test_a_service_as_wanted_shows_no_gap() -> None:
         row["measure"] == "internet"
         and row["wanted"] == "access.exposure.wanted_internet"
     )
-    assert row["own"] == "access.exposure.own_yes"
+    assert row["protection"] == "own" and row["asked"]
+    assert (
+        row["internet_field"] == "internet__service:jellyfin"
+        and row["class_field"] == "class__service:jellyfin"
+    )
+    assert [value for value, _label in row["classes"]] == ["none", "own", "design"]
     assert row["gaps"] == [] and not row["differs"] and row["judged"]
 
 
@@ -127,3 +138,48 @@ def test_unreadable_wishes_show_the_measure_alone() -> None:
     assert view["gaps"] == 0 and not view["wishes_ok"]
     assert all(row["gaps"] == [] and not row["judged"] for row in rows(view).values())
     assert rows(view)["service:jellyfin"]["measure"] == "internet"
+
+
+def test_every_protection_has_a_text_key() -> None:
+    assert set(PROTECTION_KEYS) == {"none", "own", "design"}
+    assert len(set(PROTECTION_KEYS.values())) == 3
+
+
+def test_the_script_opens_what_is_wanted_and_closes_the_rest() -> None:
+    wishes = Wishes(
+        internet=frozenset({"service:jellyfin"}),
+        own_account=frozenset({"service:jellyfin"}),
+        admin_paths={"service:jellyfin": ("/admin",)},
+    )
+    entries = [row.entry for row in TABLE.rows]
+    public, private, guards = script_inputs(
+        judge(entries, SNAPSHOT, wishes), SNAPSHOT, wishes
+    ) or ([], [], [])
+
+    assert public == ["jellyfin.example.org"]
+    assert private == ["gitea.example.org", "pdf.example.org"]
+    assert guards == [("jellyfin.example.org", "/admin")]
+
+
+def test_no_script_without_a_snapshot() -> None:
+    entries = [row.entry for row in TABLE.rows]
+
+    assert script_inputs(judge(entries, None, WISHES), None, WISHES) is None
+
+
+def test_a_name_on_another_zone_is_not_the_tunnels_business() -> None:
+    other = build_table([service("jellyfin")], {})
+    foreign = Entry(
+        id="service:nas",
+        kind=SERVICE,
+        lowest=ANONYMOUS,
+        name="Nas",
+        url="https://nas.other.org",
+    )
+    table = build_table([*[row.entry for row in other.rows], foreign], {})
+    entries = [row.entry for row in table.rows]
+    _public, private, _guards = script_inputs(
+        judge(entries, SNAPSHOT, Wishes()), SNAPSHOT, Wishes()
+    ) or ([], [], [])
+
+    assert "nas.other.org" not in private and "jellyfin.example.org" in private

@@ -12,9 +12,10 @@ Three things, all pure functions over values already read:
   tunnel (an address, a name without a dot), or not judged. A snapshot that is missing or old
   measures nothing: nothing is ever judged healthy on a stale answer;
 - the **wishes** of the owner (`exposure_owner.yml`, read in `exposure_files`): the services he
-  wants on the Internet and the ones protected by an account of their own. A service that is not
-  in `own_account` is treated as having none, and what has no account of its own is never put
-  on the Internet: the ceiling is the code's, the owner's file can only ask for less.
+  wants on the Internet, the ones protected by an account of their own, and the ones public by design
+  (a website meant for everyone). A service in neither class is treated as having no protection, and
+  what has none is never put on the Internet: the ceiling is the code's, the owner's file can only ask
+  for less.
 
 `judge` sets the measure against the wish for every service and names the gaps. It decides
 nothing and writes nothing.
@@ -48,10 +49,17 @@ class Measure(StrEnum):
     NOT_MEASURED = "not-measured"
 
 
+PROTECTION_OWN = "own"
+PROTECTION_DESIGN = "design"
+PROTECTION_NONE = "none"
+
+
 class Gap(StrEnum):
     EXPOSED = "exposed"  # on the Internet, and not wanted there
     NOT_OPEN = "not-open"  # wanted on the Internet, and refused or not routed
-    NOT_ALLOWED = "not-allowed"  # wanted on the Internet, but no account of its own: the ceiling refuses
+    NOT_ALLOWED = (
+        "not-allowed"  # wanted on the Internet, but no protection: the ceiling refuses
+    )
     ADMIN_OPEN = "admin-open"  # an administration path answers from the Internet
 
 
@@ -101,7 +109,9 @@ def parse_snapshot(text: str) -> Snapshot:
             try:
                 declared = int(line[len("rules: ") :])
             except ValueError as error:
-                raise ValueError("tunnel snapshot: the number of rules is not a number") from error
+                raise ValueError(
+                    "tunnel snapshot: the number of rules is not a number"
+                ) from error
         elif line.startswith("rule: "):
             parts = line[len("rule: ") :].split(" ", 2)
 
@@ -109,13 +119,21 @@ def parse_snapshot(text: str) -> Snapshot:
                 raise ValueError(f"tunnel snapshot: a rule is not readable: {line!r}")
 
             kind, hostname, path = parts
-            rules.append(Rule(kind, "" if hostname == "-" else hostname.lower(), "" if path == "-" else path))
+            rules.append(
+                Rule(
+                    kind,
+                    "" if hostname == "-" else hostname.lower(),
+                    "" if path == "-" else path,
+                )
+            )
 
     if not rules:
         raise ValueError("tunnel snapshot: no rule")
 
     if declared is not None and declared != len(rules):
-        raise ValueError(f"tunnel snapshot: {declared} rules declared, {len(rules)} found")
+        raise ValueError(
+            f"tunnel snapshot: {declared} rules declared, {len(rules)} found"
+        )
 
     return Snapshot(collected_at, tuple(rules))
 
@@ -133,7 +151,7 @@ def host_of(url: str) -> str | None:
     return host or None
 
 
-def _is_name(host: str) -> bool:
+def is_name(host: str) -> bool:
     """Whether `host` is a name the tunnel can route: not an address, and with at least one dot."""
 
     try:
@@ -166,17 +184,22 @@ def _path_matches(pattern: str, path: str) -> bool:
         return False  # cloudflared would refuse such a rule: it answers nothing
 
 
-def measure_host(snapshot: Snapshot | None, host: str | None, path: str = "/") -> Measure:
+def measure_host(
+    snapshot: Snapshot | None, host: str | None, path: str = "/"
+) -> Measure:
     """What the tunnel does with a request for `path` on `host`: the first rule that matches answers."""
 
     if snapshot is None:
         return Measure.NOT_MEASURED
 
-    if host is None or not _is_name(host):
+    if host is None or not is_name(host):
         return Measure.OFF_TUNNEL
 
     for rule in snapshot.rules:
-        if not (_host_matches(rule.hostname, host.lower()) and _path_matches(rule.path, path)):
+        if not (
+            _host_matches(rule.hostname, host.lower())
+            and _path_matches(rule.path, path)
+        ):
             continue
 
         if rule.kind == "app":
@@ -193,19 +216,31 @@ def measure_host(snapshot: Snapshot | None, host: str | None, path: str = "/") -
 @dataclass(frozen=True)
 class Wishes:
     """
-    What the owner asked for. `internet`: the services he wants reached from the Internet (all the others
-    stay private). `own_account`: the services protected by an account of their own, the only ones the ceiling
-    lets onto the Internet. `admin_paths`: for a service, the paths that must answer nobody from the Internet.
+    What the owner asked for. `internet`: the services he wants reached from the Internet (all the others stay
+    private). `own_account`: the services protected by an account of their own. `public_by_design`: the services
+    that are meant for everyone (a public website). The ceiling lets onto the Internet only those two classes.
+    `admin_paths`: for a service, the paths that must answer nobody from the Internet.
     """
 
     internet: frozenset[str] = frozenset()
     own_account: frozenset[str] = frozenset()
+    public_by_design: frozenset[str] = frozenset()
     admin_paths: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
-    def may_open(self, entry_id: str) -> bool:
-        """The ceiling: a service with no account of its own is never put on the Internet."""
+    def protection(self, entry_id: str) -> str:
+        """`own`, `design` or `none`. A service listed in both classes counts as having an account of its own."""
 
-        return entry_id in self.own_account
+        if entry_id in self.own_account:
+            return PROTECTION_OWN
+
+        return (
+            PROTECTION_DESIGN if entry_id in self.public_by_design else PROTECTION_NONE
+        )
+
+    def may_open(self, entry_id: str) -> bool:
+        """The ceiling: a service with no protection is never put on the Internet."""
+
+        return self.protection(entry_id) != PROTECTION_NONE
 
     def asked(self, entry_id: str) -> bool:
         return entry_id in self.internet
@@ -225,7 +260,7 @@ class Exposure:
     measure: Measure
     asked: bool
     wanted: bool
-    own_account: bool
+    protection: str
     gaps: tuple[Gap, ...]
 
     @property
@@ -234,7 +269,11 @@ class Exposure:
 
 
 def _gaps(
-    entry_id: str, host: str | None, measure: Measure, snapshot: Snapshot | None, wishes: Wishes
+    entry_id: str,
+    host: str | None,
+    measure: Measure,
+    snapshot: Snapshot | None,
+    wishes: Wishes,
 ) -> tuple[Gap, ...]:
     found: list[Gap] = []
     asked, wanted = wishes.asked(entry_id), wishes.wanted(entry_id)
@@ -257,7 +296,9 @@ def _gaps(
     return tuple(found)
 
 
-def judge(entries: Iterable[Entry], snapshot: Snapshot | None, wishes: Wishes) -> tuple[Exposure, ...]:
+def judge(
+    entries: Iterable[Entry], snapshot: Snapshot | None, wishes: Wishes
+) -> tuple[Exposure, ...]:
     """The exposure of every service among `entries` (screens are not reached through the tunnel), in order."""
 
     rows: list[Exposure] = []
@@ -275,7 +316,7 @@ def judge(entries: Iterable[Entry], snapshot: Snapshot | None, wishes: Wishes) -
                 measure=measure,
                 asked=wishes.asked(entry.id),
                 wanted=wishes.wanted(entry.id),
-                own_account=wishes.may_open(entry.id),
+                protection=wishes.protection(entry.id),
                 gaps=_gaps(entry.id, host, measure, snapshot, wishes),
             )
         )

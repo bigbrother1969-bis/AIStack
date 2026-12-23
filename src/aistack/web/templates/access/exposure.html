@@ -9,6 +9,14 @@
     .meta { color: #666; font-size: .9rem; }
     .note { font-size: .88rem; color: #3d5a73; margin: .4rem 0; }
     .note.warn { color: #7d4e00; background: #fff6e5; border: 1px solid #f0cf91; border-radius: 6px; padding: .6rem .9rem; }
+    .status { padding: .8rem 1rem; border-radius: 6px; background: #e8f5e9; border: 1px solid #a5d6a7; margin: 1rem 0; }
+    .actions { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; flex-wrap: wrap; }
+    button { padding: .7rem 1rem; font-size: .95rem; cursor: pointer; border: 1px solid #bbb; border-radius: 6px; background: white; }
+    button.primary { background: #1f6feb; color: white; border-color: #1f6feb; font-weight: bold; }
+    a.button { padding: .7rem 1rem; border: 1px solid #bbb; border-radius: 6px; color: #1f2933; text-decoration: none; font-size: .95rem; }
+    td.box { text-align: center; }
+    td.box input { width: 18px; height: 18px; accent-color: #16335c; }
+    select { font-size: .9rem; padding: .2rem; }
     .counts { display: flex; gap: 1rem; margin: 1rem 0; flex-wrap: wrap; }
     .count { border: 1px solid #dde4ed; border-radius: 8px; padding: .6rem 1rem; background: #f8fafc; min-width: 12rem; }
     .count strong { display: block; font-size: 1.5rem; color: #16335c; }
@@ -63,13 +71,22 @@
   </div>
 
   <p class="note">{{ t('access.exposure.note_ceiling') }}</p>
-  <p class="note">{{ t('access.exposure.note_readonly') }}</p>
+  <p class="note">{{ t('access.exposure.note_form') }}</p>
+  {% if status %}
+    <div class="status" role="status">{{ status }}</div>
+  {% endif %}
 
+  <form method="post" action="{{ base }}/exposure/save"><!--aistack:csrf-->
+  <div class="actions">
+    <button class="primary" type="submit">{{ t('access.exposure.save') }}</button>
+    {% if can_script %}<a class="button" href="{{ base }}/exposure/script" download>{{ t('access.exposure.script_link') }}</a>{% endif %}
+  </div>
   <table class="grid">
     <thead>
       <tr>
         <th>{{ t('access.exposure.column.service') }}</th>
-        <th>{{ t('access.exposure.column.own') }}</th>
+        <th>{{ t('access.exposure.column.protection') }}</th>
+        <th>{{ t('access.exposure.column.ask') }}</th>
         <th>{{ t('access.exposure.column.measured') }}</th>
         <th>{{ t('access.exposure.column.wanted') }}</th>
         <th>{{ t('access.exposure.column.gap') }}</th>
@@ -77,11 +94,16 @@
     </thead>
     {% for section in sections %}
       <tbody>
-        <tr class="cat"><th colspan="5">{{ section.title }}</th></tr>
+        <tr class="cat"><th colspan="6">{{ section.title }}</th></tr>
         {% for r in section.rows %}
           <tr>
             <td><span class="name">{{ r.label }}</span><span class="hint">{{ r.host }}</span></td>
-            <td>{{ r.own }}</td>
+            <td>
+              <select name="{{ r.class_field }}" aria-label="{{ t('access.exposure.column.protection') }}">
+                {% for value, label in r.classes %}<option value="{{ value }}"{% if value == r.protection %} selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </td>
+            <td class="box"><input type="checkbox" name="{{ r.internet_field }}" title="{{ t('access.exposure.tooltip.ask', name=r.label) }}"{% if r.asked %} checked{% endif %}></td>
             <td><span class="pill {{ r.measure }}">{{ r.measure_label }}</span></td>
             <td>{{ r.wanted }}</td>
             <td>
@@ -94,6 +116,11 @@
       </tbody>
     {% endfor %}
   </table>
+  <div class="actions">
+    <button class="primary" type="submit">{{ t('access.exposure.save') }}</button>
+  </div>
+  </form>
+  {% if can_script %}<p class="note">{{ t('access.exposure.script_note') }}</p>{% endif %}
 
   {% if outside %}
     <h2>{{ t('access.exposure.outside_heading') }}</h2>

@@ -5,7 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from aistack.access.exposure_files import load_wishes, read_snapshot
+from aistack.access.exposure import Wishes
+from aistack.access.exposure_files import (
+    HEADER,
+    load_wishes,
+    read_snapshot,
+    render_wishes,
+)
 
 COLLECTED = datetime(2026, 12, 23, 9, 57, 34, tzinfo=timezone.utc)
 GOOD = "# aistack-collected-at: 2026-12-23T09:57:34+00:00\nrules: 1\nrule: status-404 - -\n"
@@ -76,3 +82,42 @@ def test_wishes_wrong_shape_is_value_error(tmp_path: Path, text: str) -> None:
 
     with pytest.raises(ValueError):
         load_wishes(path)
+
+
+def test_public_by_design_is_read(tmp_path: Path) -> None:
+    path = tmp_path / "exposure_owner.yml"
+    path.write_text(
+        "internet: [service:site]\npublic_by_design: [service:site]\n", encoding="utf-8"
+    )
+
+    assert load_wishes(path).wanted("service:site")
+
+
+def test_a_wrong_public_by_design_is_a_value_error(tmp_path: Path) -> None:
+    path = tmp_path / "exposure_owner.yml"
+    path.write_text("public_by_design: [site]\n", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        load_wishes(path)
+
+
+def test_the_written_file_is_read_back_as_it_was_written(tmp_path: Path) -> None:
+    wishes = Wishes(
+        internet=frozenset({"service:b", "service:a"}),
+        own_account=frozenset({"service:a"}),
+        public_by_design=frozenset({"service:b"}),
+        admin_paths={"service:a": ("/admin",)},
+    )
+    path = tmp_path / "exposure_owner.yml"
+    path.write_text(render_wishes(wishes), encoding="utf-8")
+
+    assert path.read_text(encoding="utf-8").startswith(HEADER)
+    assert load_wishes(path) == wishes
+
+
+def test_no_wish_renders_the_header_alone_and_reads_back_empty(tmp_path: Path) -> None:
+    path = tmp_path / "exposure_owner.yml"
+    path.write_text(render_wishes(Wishes()), encoding="utf-8")
+
+    assert path.read_text(encoding="utf-8") == HEADER
+    assert load_wishes(path) == Wishes()

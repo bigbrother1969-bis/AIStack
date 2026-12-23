@@ -1,9 +1,12 @@
-"""The page "Exposition des services" (`ADR-0038` § 7, X3): administrators only, read only, judged on the snapshot."""
+"""The page "Exposition des services" (`ADR-0038` § 7, X3, X4): administrators only, judged on the snapshot, wishes saved, script."""
 
 from __future__ import annotations
 
+import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import unquote
 
 from fastapi.testclient import TestClient
 
@@ -35,6 +38,7 @@ def snapshot_text(stamp: datetime) -> str:
 
 
 def app_in(tmp_path: Path, *, snapshot: bool = True, wishes: str | None = None):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     cmdb = tmp_path / "cmdb_probe_targets.yml"
     cmdb.write_text(TARGETS, encoding="utf-8")
     owner = tmp_path / "exposure_owner.yml"
@@ -85,7 +89,7 @@ def test_the_page_shows_what_the_snapshot_says_and_the_gap_with_the_wishes(
 
     assert "Service exposure" in page
     assert "jellyfin.example.org" in page and "gitea.example.org" in page
-    assert "no sign-in of its own: the ceiling refuses" in page
+    assert "no protection: the ceiling refuses" in page
 
 
 def test_without_a_snapshot_the_page_says_nothing_is_judged(tmp_path: Path):
@@ -112,3 +116,116 @@ def test_the_access_page_links_to_it(tmp_path: Path):
     page = signed_in(client(app_in(tmp_path))).get("/access/?lang=en").text
 
     assert 'href="/access/exposure' in page
+
+
+def test_the_page_is_a_form_with_a_class_and_a_box_per_service(tmp_path: Path):
+    page = signed_in(client(app_in(tmp_path))).get("/access/exposure?lang=en").text
+
+    assert (
+        'name="class__service:jellyfin"' in page
+        and 'name="internet__service:jellyfin"' in page
+    )
+    assert "Public by design" in page and 'action="/access/exposure/save"' in page
+
+
+def test_saving_writes_the_wishes_and_the_page_shows_them(tmp_path: Path):
+    app = app_in(tmp_path)
+    web = signed_in(client(app), name="Fabrice")
+
+    reply = web.post(
+        "/access/exposure/save",
+        data={
+            "class__service:jellyfin": "own",
+            "internet__service:jellyfin": "on",
+            "class__service:gitea": "design",
+        },
+    )
+
+    assert reply.status_code == 303 and reply.headers["location"].startswith(
+        "/access/exposure?status="
+    )
+    written = (tmp_path / "exposure_owner.yml").read_text(encoding="utf-8")
+    assert (
+        "internet: [\x27service:jellyfin\x27]" in written
+        and "own_account: [\x27service:jellyfin\x27]" in written
+    )
+    assert "public_by_design: [\x27service:gitea\x27]" in written
+    record = json.loads(
+        (tmp_path / "declaration-change.json").read_text(encoding="utf-8")
+    )
+    assert record["author"] == "Fabrice" and record["reason"].startswith(
+        "exposure screen: service:jellyfin class=own +internet; service:gitea class=design"
+    )
+    page = web.get("/access/exposure?lang=en").text
+    assert re.search(r'name="internet__service:jellyfin"[^>]*checked', page)
+
+
+def test_a_request_for_the_internet_without_protection_is_refused_and_said(
+    tmp_path: Path,
+):
+    web = signed_in(client(app_in(tmp_path)))
+
+    reply = web.post("/access/exposure/save", data={"internet__service:gitea": "on"})
+
+    assert "refused" in unquote(
+        reply.headers["location"]
+    ).lower() or "refus" in unquote(reply.headers["location"])
+    assert not (tmp_path / "exposure_owner.yml").exists()
+
+
+def test_a_second_save_keeps_a_copy(tmp_path: Path):
+    web = signed_in(client(app_in(tmp_path)))
+
+    web.post(
+        "/access/exposure/save",
+        data={"class__service:jellyfin": "own", "internet__service:jellyfin": "on"},
+    )
+    web.post("/access/exposure/save", data={"class__service:jellyfin": "own"})
+
+    assert len(list(tmp_path.glob("exposure_owner.yml.avant-exposition-*"))) == 1
+
+
+def test_a_user_cannot_save(tmp_path: Path):
+    reply = as_user(client(app_in(tmp_path))).post(
+        "/access/exposure/save", data={"class__service:jellyfin": "own"}
+    )
+
+    assert reply.status_code == 403
+    assert not (tmp_path / "exposure_owner.yml").exists()
+
+
+def test_unreadable_wishes_are_never_overwritten(tmp_path: Path):
+    web = signed_in(client(app_in(tmp_path, wishes="internet: [oops]\n")))
+
+    reply = web.post("/access/exposure/save", data={"class__service:jellyfin": "own"})
+
+    assert reply.status_code == 303
+    assert (tmp_path / "exposure_owner.yml").read_text(
+        encoding="utf-8"
+    ) == "internet: [oops]\n"
+
+
+def test_the_script_opens_what_is_wanted_and_closes_the_rest(tmp_path: Path):
+    wishes = "internet: [service:jellyfin]\nown_account: [service:jellyfin]\n"
+    reply = signed_in(client(app_in(tmp_path, wishes=wishes))).get(
+        "/access/exposure/script"
+    )
+
+    assert reply.status_code == 200
+    assert "exposition-appliquer.sh" in reply.headers["content-disposition"]
+    assert (
+        'PUBLIC="jellyfin.example.org"' in reply.text
+        and 'PRIVATE="gitea.example.org"' in reply.text
+    )
+
+
+def test_no_script_without_a_recent_snapshot_and_none_for_a_user(tmp_path: Path):
+    assert (
+        signed_in(client(app_in(tmp_path, snapshot=False)))
+        .get("/access/exposure/script")
+        .status_code
+        == 409
+    )
+    assert as_user(client(app_in(tmp_path / "again"))).get(
+        "/access/exposure/script"
+    ).status_code in (403, 404)

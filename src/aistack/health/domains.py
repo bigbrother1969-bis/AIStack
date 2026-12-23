@@ -14,13 +14,14 @@ false "healthy".
 
 from __future__ import annotations
 
-from aistack.config import configured
+from aistack.config import config_dir, configured
 
 import json
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from aistack.access.exposure_health import exposure_domain as measure_exposure
 from aistack.architecture.yaml import load_service_categorization_yaml
 from aistack.backup_strategy.yaml import load_backup_strategy_yaml
 from aistack.catalog.docker import DockerRuntimeCatalogBuilder
@@ -74,6 +75,7 @@ REPOSITORY_ROOT = PACKAGE_ROOT.parents[1]
 
 NETWORK_OBSERVATION = Path("reports") / "generated" / "network-docker-observation.json"
 LINUX_SERVICES_CATALOG = Path("reports") / "generated" / "linux-services-catalog.json"
+TUNNEL_SNAPSHOT = Path("reports") / "generated" / "security-host" / "tunnel-ingress.txt"
 
 
 def _network_observation() -> Path:
@@ -100,6 +102,18 @@ def _linux_services_catalog() -> Path:
     here = Path.cwd() / LINUX_SERVICES_CATALOG
 
     return here if here.exists() else REPOSITORY_ROOT / LINUX_SERVICES_CATALOG
+
+
+def _tunnel_snapshot() -> Path:
+    """
+    The last tunnel snapshot of the host collector (ADR-0038 § 8): same search
+    order as `_network_observation`. Optional data: a host with no tunnel has
+    none, and the Exposition domain then says so rather than read as healthy.
+    """
+
+    here = Path.cwd() / TUNNEL_SNAPSHOT
+
+    return here if here.exists() else REPOSITORY_ROOT / TUNNEL_SNAPSHOT
 
 
 @dataclass(frozen=True)
@@ -147,6 +161,15 @@ class HealthSources:
     resource_priority: Path = configured(
         PACKAGE_ROOT / "priority" / "definitions" / "resource_priority.yml"
     )
+    # The services of the house, and what the owner wants on the Internet (ADR-0038 § 8).
+    cmdb_probe_targets: Path = configured(
+        PACKAGE_ROOT / "architecture" / "definitions" / "cmdb_probe_targets.yml"
+    )
+    exposure_owner: Path = field(
+        default_factory=lambda: (config_dir() or REPOSITORY_ROOT) / "exposure_owner.yml"
+    )
+    # An output, not a shipped definition; optional data.
+    tunnel_snapshot: Path = field(default_factory=lambda: _tunnel_snapshot())
 
 
 SOURCES = HealthSources()
@@ -517,6 +540,16 @@ def linux_service_inventory_gap_domain() -> HealthDomain:
     )
 
 
+def exposure_domain() -> HealthDomain:
+    """
+    Exposition (ADR-0038 § 8): what the Cloudflare tunnel lets in against what
+    the owner wants. A gap is a finding; no recent snapshot of the tunnel, or
+    unreadable files, is not instrumented, never a false "healthy".
+    """
+
+    return measure_exposure(SOURCES.tunnel_snapshot, SOURCES.cmdb_probe_targets, SOURCES.exposure_owner)
+
+
 def build_cockpit(hostname: str, providers: ProviderRegistry | None = None) -> HealthCockpit:
     # One Kernel for the whole cockpit: every domain reads through the
     # same registered providers.
@@ -535,5 +568,6 @@ def build_cockpit(hostname: str, providers: ProviderRegistry | None = None) -> H
             linux_service_inventory_gap_domain(),
             hosts_domain(),
             data_budget_domain(),
+            exposure_domain(),
         )
     )

@@ -16,6 +16,7 @@ domain:
   linux_services_inventory_gap: "Linux services inventory"
   hosts: "Hosts"
   data_budget: "AIStack's data"
+  exposure: "Exposure"
 domain_state:
   not_instrumented: "{domain} — not instrumented"
   clean: "{domain} — nothing to report"

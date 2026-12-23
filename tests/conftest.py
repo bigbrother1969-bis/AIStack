@@ -46,11 +46,17 @@ def _quiet_hosts(monkeypatch: pytest.MonkeyPatch) -> None:
     def quiet_data(*_args: object, **_kwargs: object) -> HealthDomain:
         return HealthDomain(name="Données d'AIStack", instrumented=True)
 
+    def quiet_exposure(*_args: object, **_kwargs: object) -> HealthDomain:
+        return HealthDomain(name="Exposition", instrumented=True)
+
     module = "aistack.health.domains"
     monkeypatch.setattr(f"{module}.hosts_domain", quiet)
     # AIStack's data directory against its budget (2.0, ADR-0021):
     # the real one is measured by tests/unit/data_budget.
     monkeypatch.setattr(f"{module}.data_budget_domain", quiet_data)
+    # The tunnel snapshot and the exposure wishes (2026-12-23, ADR-0038 § 8) are the host's own:
+    # `tests/unit/access/test_exposure_health.py` tests the real domain.
+    monkeypatch.setattr(f"{module}.exposure_domain", quiet_exposure)
     # The scheduled restore tests' records (2.0) live in the real
     # data directory too: a cockpit built by a test reads
     # pra_tests.yml alone. `tests/unit/pra/test_scheduled.py` tests

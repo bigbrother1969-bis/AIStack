@@ -6,6 +6,7 @@ from aistack.contracts.backup_reading import BackupReading
 from aistack.contracts.backup_strategy_declaration import BackupStrategyDeclaration
 from aistack.contracts.container_state_reading import ContainerStateReading
 from aistack.contracts.data_usage import DataUsageReading
+from aistack.contracts.exposure_gap import ExposureGap
 from aistack.contracts.host_silence import HostSilence
 from aistack.contracts.gpu_reading import GpuReading
 from aistack.contracts.inventory_gap import InventoryGap
@@ -90,6 +91,7 @@ class CitedReading:
         | RestartLoop
         | HostSilence
         | DataUsageReading
+        | ExposureGap
     )
 
     def __post_init__(self) -> None:

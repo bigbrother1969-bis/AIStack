@@ -7,11 +7,11 @@ artifact:
   domain: Operations
   criticality: C2
   confidence: Declared
-  version: 1.5
+  version: 1.6
   status: Draft
   owner: Operations
   created: 2026-09-11
-  updated: 2026-10-05
+  updated: 2026-12-23
 
 relations:
   references:
@@ -132,6 +132,18 @@ tripwires recorded.
 | Tests PRA | 25 |
 | État persistant | 25 |
 | Écarts d'inventaire | 25 |
+| Services Linux | 25 |
+| Inventaire services Linux | 25 |
+| Hôtes | 15 |
+| Données d'AIStack | 10 |
+| Exposition | 25 |
+
+**Since 2026-12-23 this table names all twelve domains.** Services Linux and Inventaire services Linux
+(2026-11-28), Hôtes and Données d'AIStack (2026-10-09) had been declared in the weights file without
+being added here — the same drift caught 2026-10-02, found again and corrected in the commit that adds
+Exposition: ADR-0038 § 8 (X5), what the Cloudflare tunnel lets in against what the owner wants on the
+exposure page, weighted 25 on the owner's own choice of the day, the same as Écarts d'inventaire, the
+domain closest in meaning. Each gap is one finding.
 
 **This table had drifted from `src/aistack/health/definitions/
 health_score_weights.yml` itself since 2026-09-30, and was caught and

@@ -126,3 +126,17 @@ data_budget:
   near:
     interpretation: "AIStack's data takes {used}, {percent} % of its budget of {budget}; the budget is reached in about {days} day(s) at the pace of the last seven (ADR-0021)."
   remediation: "Largest: {biggest}. Compress older observations (python -m aistack.cli.data_budget --compress), shorten compress_after_days, or raise budget_mb in ./config/data_budget.yml."
+
+exposure_gap:
+  exposed:
+    interpretation: "{name} ({host}) answers from the Internet and is not wanted there (ADR-0038)."
+    remediation: "On the page /access/exposure, class the service and tick Internet if it should be there, otherwise leave it unticked, then run the tunnel script on the tunnel's machine."
+  not_open:
+    interpretation: "{name} ({host}) is wanted on the Internet but the tunnel does not let it in (refused or no rule) (ADR-0038)."
+    remediation: "Run the tunnel script on the tunnel's machine (simulation first, word EXPOSER): it reopens the name; or untick Internet on /access/exposure if it is no longer wanted."
+  not_allowed:
+    interpretation: "{name} is asked for on the Internet but has no protection (no sign-in of its own, not public by design): the ceiling refuses it (ADR-0038)."
+    remediation: "On /access/exposure, give the service a protection (sign-in of its own or public by design), or untick Internet."
+  admin_open:
+    interpretation: "{name} ({host}): the administration path(s) {paths} answer from the Internet (ADR-0038)."
+    remediation: "Add, above the service's rule in the tunnel configuration, a rule that refuses {paths} (status 403), or take the path out of admin_paths if it is public."

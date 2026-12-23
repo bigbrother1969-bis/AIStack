@@ -34,6 +34,7 @@ how_to:
   linux_services_inventory_gap: "Déclare le service dans ./config/linux_services_inventory.yml, marque-le on_demand: true s'il ne tourne qu'à la demande, ou arrête-le s'il ne doit pas tourner."
   hosts: "Sur l'hôte : systemctl status aistack-host-collector.timer, puis journalctl -u aistack-host-collector ; pour un hôte dont les relevés sont sur un disque partagé, vérifie aussi que ce disque est monté des deux côtés. python -m aistack.cli.hosts dit la dernière écriture de chaque hôte (ADR-0020)."
   data_budget: "python -m aistack.cli.data_budget montre ce qui prend la place ; --compress compresse tout de suite les observations plus anciennes que la fenêtre (rien n'est effacé). Sinon, raccourcis compress_after_days ou relève budget_mb dans ./config/data_budget.yml (ADR-0021)."
+  exposure: "Ouvre la page d'exposition (/access/exposure, depuis le réseau local), corrige la protection ou la case Internet du service, enregistre, puis lance le script du tunnel sur la machine du tunnel. Le script montre ce qu'il changerait avant de toucher à quoi que ce soit (ADR-0038)."
   other: "Lis la correction proposée pour chaque constat ; l'assistant IA guide pas à pas."
 tooltip:
   back_to_health: "Ouvrir le Cockpit Santé : chaque domaine et ses constats en détail"

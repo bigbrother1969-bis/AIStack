@@ -26,3 +26,7 @@ weights:
     points: 15
   - domain: Données d'AIStack
     points: 10
+  # Exposition, 2026-12-23 (ADR-0038 § 8): what the tunnel lets in against what the owner wants; 25 like
+  # Écarts d'inventaire, the domain closest in meaning (OPS-0008).
+  - domain: Exposition
+    points: 25

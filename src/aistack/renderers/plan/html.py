@@ -44,6 +44,7 @@ HOW_TO = {
     "Inventaire services Linux": "plan.how_to.linux_services_inventory_gap",
     "Hôtes": "plan.how_to.hosts",
     "Données d'AIStack": "plan.how_to.data_budget",
+    "Exposition": "plan.how_to.exposure",
 }
 
 

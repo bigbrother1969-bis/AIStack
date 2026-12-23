@@ -25,6 +25,7 @@ DOMAIN_KEYS: dict[str, str] = {
     "Inventaire services Linux": "health.domain.linux_services_inventory_gap",
     "Hôtes": "health.domain.hosts",
     "Données d'AIStack": "health.domain.data_budget",
+    "Exposition": "health.domain.exposure",
 }
 
 

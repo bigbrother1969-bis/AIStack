@@ -63,6 +63,7 @@ _DOMAIN_NAMES = {
     "Inventaire services Linux",
     "Hôtes",
     "Données d'AIStack",
+    "Exposition",
 }
 
 
@@ -239,7 +240,7 @@ def test_a_missing_storage_threshold_definition_is_not_instrumented(
     assert "no storage-threshold definition at" in storage.note
 
 
-def test_all_eleven_domains_are_always_present(monkeypatch, tmp_path):
+def test_all_twelve_domains_are_always_present(monkeypatch, tmp_path):
     """
     `PLAN-J7` § 1's domain vocabulary, reopened from four to five on
     the owner's own explicit decision, 2026-09-23 (Storage, Services,
@@ -250,7 +251,8 @@ def test_all_eleven_domains_are_always_present(monkeypatch, tmp_path):
     R9), from nine to ten, 2026-11-28 (Services Linux — LS3b,
     `CADRAGE-2026-11-28-ls3-affichage-qualification-ecart.md`), and
     from ten to eleven the same day (Inventaire services Linux —
-    LS3d) — every build lists all eleven, whatever their instrumented
+    LS3d), then to twelve, 2026-12-23 (Exposition — `ADR-0038` § 8) — every
+    build lists all twelve, whatever their instrumented
     state, never silently fewer (`FDN-0003` Article 12).
     """
 

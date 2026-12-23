@@ -261,7 +261,7 @@ def test_the_default_console_links_definition_exists():
 # --------------------------------------------------------------------
 
 
-def test_build_cockpit_always_names_all_eleven_domains(monkeypatch, tmp_path):
+def test_build_cockpit_always_names_all_twelve_domains(monkeypatch, tmp_path):
     use_source(monkeypatch, "storage_thresholds", tmp_path / "absent.yml")
     use_source(monkeypatch, "backup_thresholds", tmp_path / "absent.yml")
     use_source(monkeypatch, "gpu_thresholds", tmp_path / "absent.yml")
@@ -287,6 +287,7 @@ def test_build_cockpit_always_names_all_eleven_domains(monkeypatch, tmp_path):
         "Inventaire services Linux",
         "Hôtes",
         "Données d'AIStack",
+        "Exposition",
     }
 
 

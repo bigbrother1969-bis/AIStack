@@ -35,7 +35,9 @@ from tests.unit.web_signed_in import signed_in
 
 LISTENERS = Listeners(public_port=8183, lan_port=8186)
 LANGUAGES = Languages(reference="fr", available=(Language("fr", "Français"), Language("en", "English")))
-NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+# Taken from the real clock: the page lists what is still set aside today, so a fixed date made this test fail
+# as soon as the decision lapsed (it did, on 2026-12-13).
+NOW = datetime.now(timezone.utc).replace(second=0, microsecond=0)
 
 
 def client(generated: Path) -> TestClient:

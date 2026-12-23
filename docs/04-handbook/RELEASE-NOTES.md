@@ -7,11 +7,11 @@ artifact:
   domain: Foundation
   criticality: C2
   confidence: Declared
-  version: 1.30
+  version: 1.31
   status: Draft
   owner: Foundation
   created: 2026-09-04
-  updated: 2026-12-07
+  updated: 2026-12-23
 
 relations:
   references:
@@ -37,6 +37,64 @@ bottom. An entry is written when the version is bumped, per `OPS-0002` §
 *Recording what's new* — `GOV-0002/OS-055`. This document does not replace
 `docker-compose.yml`, which is where the digest that proves a build lives;
 it says what the build was *for*.
+
+---
+
+## 2.9.0 — 2026-12-23
+
+**What reaches the Internet is now your choice, and AIStack measures it from the Cloudflare tunnel. The network a person
+comes from now caps their profile. `latest` names this version.**
+
+### What you may notice
+
+- **The network caps the profile.** An administrator who reaches AIStack from the public address is an *advanced* person
+  there and only reads: every administrator action, the full console, the access page and the administrators' sections
+  of Settings open from the local network, Tailscale or WireGuard only. The channel is the port the request reached, asked
+  again at every request, never kept in the session; it can lower a profile and never raise it. `ADR-0038` § 7.
+- **A page *Service exposure* (`/access/exposure`).** For each service it sets what the Cloudflare tunnel lets in from the
+  Internet against what you want: a protection (*None*, *Own sign-in*, *Public by design*) and an *On the Internet* box.
+  A service is wanted on the Internet only if it is asked for **and** protected; a request with no protection is refused
+  and said. The tunnel is the only truth: a name no rule mentions falls on the final 404, so **a new container is
+  private until you do something**. `ADR-0038` § 8.
+- **The names of the tunnel that no service carries** (the home page, a site of another stack, leftovers) are listed
+  apart and stay *unmanaged* until you class them: shown, never judged, never touched. Wildcards are listed and never
+  changed.
+- **Four gaps are named**: reachable from the Internet and not wanted there; wanted but closed; asked for without
+  protection; an administration path answering from the Internet.
+- **A script for the tunnel's machine**, `exposition-appliquer.sh`, downloaded from the page: simulation by default, the
+  word `EXPOSER` to apply, a dated copy of the configuration, `cloudflared tunnel ingress validate`, an automatic
+  back-out if anything fails, `--annuler` and `--verifier` (a probe of every name from the Internet). AIStack itself
+  never writes to the host.
+- **A new domain *Exposition* in the Health Cockpit** (weight 25, `OPS-0008`): one finding per gap, qualified
+  `OPS-0004/deployment-misconfiguration`. With no recent snapshot, or an unreadable file, the domain is *not
+  instrumented* and says why — never read as healthy.
+- The manuals (fr, en) describe the page, the script and the collector.
+
+### To do when upgrading
+
+- Set `AISTACK_VERSION=2.9.0` in `.env`, then `docker compose pull && docker compose up -d` (every service, not only
+  `web`).
+- Install the tunnel snapshot collector **once, as root, on the tunnel's machine**; the section *Service exposure* of the
+  manual gives the commands. Without it the page and the domain say they have no snapshot, and nothing is judged.
+- To sign in from the local network, the address of the LAN listener (`lan_hostname`, `service_ports.web_lan`) must be
+  among the callbacks of the AIStack client at your identity provider (`ADR-0013`).
+
+### Not changed
+
+Everything from 2.8.0 works as before. Your `./config` and your data are kept. The configuration of the tunnel is not
+touched: AIStack only reads a snapshot of it, and nothing is closed or opened unless you run the script yourself. A name
+you have not classed is not judged.
+
+### Known limits
+
+- The snapshot is taken every ten minutes and is not used after thirty: a change of the tunnel shows on the page with
+  that delay, and an old snapshot is said, never judged.
+- The paths that must never answer from the Internet (`admin_paths`) are declared by hand in `exposure_owner.yml`; the
+  page does not discover them.
+- Wildcards and rules of a path are listed but neither classed nor changed by the script.
+
+`pytest -q` — 5254 passed; `mypy` — 745 files; 76 knowledge artifacts,
+`blocking: 0   warnings: 0   clean: True`.
 
 ---
 

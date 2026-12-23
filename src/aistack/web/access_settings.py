@@ -33,6 +33,7 @@ from aistack.declaration import write_declaration
 from aistack.i18n import LANGUAGE_COOKIE, LANGUAGE_PARAMETER
 from aistack.i18n.web import PageLanguage, page_language
 from aistack.web.access import access_table, screen_access
+from aistack.web.access_exposure import exposure_page
 from aistack.web.authentication import ADMIN_ACTION, current_session
 from aistack.web.exposure import PUBLIC
 from aistack.web.templating import templates
@@ -182,3 +183,10 @@ async def save(request: Request) -> RedirectResponse:
     status = language.t("access.status.saved", count=len(changes)) if changes else language.t("access.status.unchanged")
 
     return RedirectResponse(f"{PREFIX}/?status={quote(status)}", status_code=303)
+
+
+@router.get("/exposure", response_class=HTMLResponse, include_in_schema=False)
+def exposure(request: Request) -> Response:
+    """What the tunnel lets in from the Internet, set against what the owner wants (read only)."""
+
+    return exposure_page(request, PREFIX)

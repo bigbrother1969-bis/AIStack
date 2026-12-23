@@ -131,6 +131,8 @@ class WebPaths:
     # The services of the house, and what an administrator chose to show of them and of the screens (ADR-0038).
     cmdb_probe_targets: Path = configured(PACKAGE_ROOT / "architecture" / "definitions" / "cmdb_probe_targets.yml")
     access_owner: Path = (config_dir() or PACKAGE_ROOT.parents[1]) / "access_owner.yml"
+    # What the owner wants on the Internet, set against what the tunnel lets in (ADR-0038 § 7).
+    exposure_owner: Path = (config_dir() or PACKAGE_ROOT.parents[1]) / "exposure_owner.yml"
 
 
 def create_app(

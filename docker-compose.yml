@@ -179,7 +179,31 @@ services:
 # act; this is where it is recorded.
 # ---------------------------------------------------------------
 #
-# **2.8.0 — published 2026-12-07, current; also `latest`.**
+# **2.9.0 — published 2026-12-23, current; also `latest`.**
+#
+#   bigbrother1969/aistack-core:2.9.0
+#   @sha256:7c42781d5fb1176fb45236634525731c973e2eda203aa3d3c327d09f5947c929
+#
+# Built from b06efc28 (tag v2.9.0) on the reference host, behind the
+# terms OPS-0002 § *Publishing an image* requires: a clean tree, `main`,
+# HEAD equal to origin/main, and the chain green (5254 tests) on that same
+# commit, already run once on the reference host just after the pull, not
+# replayed for the build. Before the build, the three previous versions
+# (2.6.0, 2.7.0, 2.8.0) were pulled again and matched their recorded
+# digests. Pushed under its version and as `latest` — both name the same
+# digest; its `revision` label is b06efc28ec218651af5842a783d33ab32bc94d35.
+# The digest is that of the manifest list the registry holds.
+# 2.9.0 puts what reaches the Internet in the owner's hands: a page
+# *Service exposure* sets, service by service, a protection and an "On the
+# Internet" box against what the Cloudflare tunnel really lets in, names
+# four gaps, and offers a script for the tunnel's machine (ADR-0038 § 8);
+# the Health Cockpit gains a twelfth domain, *Exposition*; and the network a
+# person comes from now caps their profile — an administrator on the public
+# address only reads (ADR-0038 § 7). The tunnel's snapshot collector is
+# installed once, as root, on the tunnel's machine.
+# `docs/04-handbook/RELEASE-NOTES.md`'s 2.9.0 entry gives the full account.
+#
+# **2.8.0 — published 2026-12-07, previous.**
 #
 #   bigbrother1969/aistack-core:2.8.0
 #   @sha256:ac3f2dd12a267f1392001abf6aea755ec5e518c703d0bb5677d7d65a73cd409b
